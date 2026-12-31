@@ -187,6 +187,38 @@ body.entries nav [data-go="report:list"]{opacity:1;color:var(--accent);font-weig
 .strip>div{background:var(--card);padding:8px 10px;text-align:center}
 .strip span{display:block;font-size:.72rem;opacity:.75}
 .strip b{font-size:.9rem;white-space:nowrap}
+.fab2{display:flex;flex:none;margin:-20px 4px 8px;border-radius:99px;overflow:hidden;box-shadow:0 5px 16px rgba(0,0,0,.3)}
+nav .fab2 button{opacity:1;width:52px;height:56px;padding:0;border:0;border-radius:0;font-size:1.4rem;color:#fff;justify-content:center;gap:0;line-height:1}
+nav .fab2 [data-add=in]{background:#3f8a68}nav .fab2 [data-add=out]{background:#b4655a}
+nav .fab2 span{font-size:.65rem}
+#form{transition:background .25s,border-color .25s;--t:var(--main)}
+#form[data-t=in]{--t:#3f8a68}#form[data-t=out]{--t:#b4655a}#form[data-t=transfer]{--t:#4a7aa8}#form[data-t=loan],#form[data-t=repay]{--t:#a8894a}
+#form[data-t]{border:2px solid var(--t);background:color-mix(in srgb,var(--t) 10%,var(--card))}
+#form #type,#form .go{background:var(--t);color:#fff}
+#echips{display:none}
+body.entries #report.on{display:flex;flex-direction:column}
+body.entries #etitle{order:-3}body.entries #summary{order:-2}
+body.entries #echips{display:flex;order:-1;gap:8px;margin-bottom:10px}
+#echips button{border-radius:99px}
+#echips button.on{color:#fff;background:var(--main)}
+#echips [data-d=in].on{background:#3f8a68}#echips [data-d=out].on{background:#b4655a}
+.strip{background:linear-gradient(135deg,#3f6b60,#2f4f58);border:0;color:#fff;gap:0;border-radius:18px;padding:6px}
+.strip>div{background:none}.strip b{font-size:1rem}.strip b.in{color:#c6ecd4}.strip b.out{color:#f7c6ba}
+#list.box{background:none;border:0;box-shadow:none;padding:0}
+#list .item{background:var(--card);border:1px solid var(--line);border-inline-start:5px solid var(--out);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+#list .item:has(b.in){border-inline-start-color:var(--in)}
+#list .item b.in::before{content:"▲ "}#list .item b.out::before{content:"▼ "}
+#list .item button{min-height:32px;font-size:.8rem;margin-top:6px}
+.ah,.ar{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.1fr;gap:4px;align-items:center;font-size:.8rem}
+.ah{opacity:.75;font-size:.72rem;margin-bottom:4px}.ar{border-top:1px solid var(--line);padding:7px 0}
+.ah>:not(:first-child),.ar>:not(:first-child){text-align:center}
+#cards [data-key=acc]{display:none}
+button{transition:transform .12s,background .2s,color .2s}button:active{transform:scale(.95)}
+nav button.on svg{transform:scale(1.18)}
+nav [data-tab=home].on{color:#4f9c86}nav [data-tab=report].on{color:#a98fd0}nav [data-tab=users].on{color:#c9a45c}
+body.entries nav [data-go="report:list"]{color:#5f95c4}
+.box,.card{animation:in .22s ease}@keyframes in{from{opacity:.4;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body class="locked">
@@ -216,18 +248,22 @@ body.entries nav [data-go="report:list"]{opacity:1;color:var(--accent);font-weig
 <div class="mnav"><button type="button" id="mprev" aria-label="السابق">‹</button><span id="mname"></span><button type="button" id="mnext" aria-label="التالي">›</button></div></details>
 <div class="hflex"><div id="ring"></div>
 <div class="pair"><div class="pi"><span>الدخل</span><b id="dinc"></b></div><div class="pe"><span>المصروف</span><b id="dexp"></b></div><div><span>الصافي</span><b id="dnet"></b></div></div></div></div>
+<div class="box" id="hacct"></div>
 <div id="cards"></div>
 <div class="tiles"><button type="button" data-go="add"><i aria-hidden="true">➕</i><span>قيد جديد</span></button><button type="button" data-go="report:dash"><i aria-hidden="true">📊</i><span>لوحة الملخص</span></button><button type="button" data-go="report:list"><i aria-hidden="true">🧾</i><span>كل الحركات وتعديلها</span></button><button type="button" data-go="report:stmt"><i aria-hidden="true">🏦</i><span>كشف حساب</span></button><button type="button" data-go="report:loan"><i aria-hidden="true">🤝</i><span>السلف</span></button><button type="button" data-go="report:cat"><i aria-hidden="true">🧩</i><span>إجمالي البنود</span></button><button type="button" data-go="guide"><i aria-hidden="true">🗂️</i><span>التبويبات</span></button><button type="button" data-go="guide:acc"><i aria-hidden="true">👛</i><span>الحسابات</span></button><button type="button" data-go="users:data"><i aria-hidden="true">💾</i><span>البيانات</span></button><button type="button" data-go="users"><i aria-hidden="true">⚙️</i><span>الإعدادات</span></button></div>
 </section>
 <section id="add">
 <form class="box" id="form">
-<div class="row"><label>النوع<select id="type"><option value="out">مصروف</option><option value="in">إيراد</option><option value="loan">قرض (سلفت حد)</option><option value="repay">رد القرض</option></select></label>
+<div class="row"><label>النوع<select id="type"><option value="out">مصروف</option><option value="in">إيراد</option><option value="loan">قرض (سلفت حد)</option><option value="repay">رد القرض</option><option value="transfer">تحويل بين الحسابات</option></select></label>
 <label>المبلغ<input id="amount" inputmode="decimal" required></label></div>
 <button type="button" id="calcopen" aria-controls="calc">🧮 آلة حاسبة</button>
 <div id="calc" hidden dir="ltr"><output id="expr">0</output><output id="res"></output><div class="keys" id="keys"></div><button type="button" class="go" id="useit" dir="rtl">استخدم المبلغ</button></div>
 <div class="row"><label>التاريخ<input type="date" id="date" required></label>
 <label>الحساب<select id="acc"><option>نقدي</option><option>البنك</option><option>كارت ائتمان</option></select></label></div>
 <div class="row" id="catbox"><label>التبويب الأول<select id="mcat"></select></label><label>التبويب الثاني<select id="cat" required></select></label></div>
+<label id="tobox" hidden>إلى حساب<select id="toacc"></select></label>
+<button type="button" id="nc">＋ تبويب جديد</button>
+<div id="ncbox" hidden><div class="row"><label>التبويب الأول<input id="ncm" list="mains2"></label><label>التبويب الثاني<input id="ncs"></label></div><datalist id="mains2"></datalist><button type="button" class="go" id="ncsave">حفظ التبويب واختياره</button></div>
 <label id="pickbox" hidden>الشخص<select id="person"></select></label>
 <div class="row" id="prow"><label id="pwrap"><span id="plabel">المستفيد</span><input id="payee" list="people"></label><datalist id="people"></datalist>
 <label id="stbox">الحالة<select id="status"><option>مدفوع</option><option>غير مدفوع</option></select></label></div>
@@ -240,6 +276,7 @@ body.entries nav [data-go="report:list"]{opacity:1;color:var(--accent);font-weig
 </section>
 <section id="report">
 <b class="h" id="etitle">كل الحركات</b>
+<div id="echips"><button type="button" data-d="">الكل</button><button type="button" data-d="in">وارد</button><button type="button" data-d="out">منصرف</button></div>
 <div class="box">
 <label>التقرير<select id="rtype"><option value="dash">لوحة الملخص</option><option value="cat">إجمالي البنود (رئيسي وفرعي)</option><option value="acc">حسب الحساب</option><option value="io">الدخل مقابل المصروف (شهري)</option><option value="payee">حسب المستفيد</option><option value="loan">السلف</option><option value="stmt">كشف حساب (وارد ومنصرف)</option><option value="list">كل الحركات</option></select></label>
 <details id="flt"><summary>⚙ فلاتر وبحث</summary>
@@ -315,7 +352,7 @@ body.entries nav [data-go="report:list"]{opacity:1;color:var(--accent);font-weig
 <div id="umsg" role="status"></div>
 </section>
 </main>
-<nav><button data-tab="home" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span>الرئيسية</span></button><button data-go="report:list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>الحركات</span></button><button data-go="add" class="fab" aria-label="قيد جديد">＋</button><button data-tab="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>التقارير</span></button><button data-tab="users"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6"/></svg><span>الإعدادات</span></button></nav>
+<nav><button data-tab="home" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span>الرئيسية</span></button><button data-go="report:list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>الحركات</span></button><div class="fab2"><button data-add="in" aria-label="دخل جديد">＋<span>دخل</span></button><button data-add="out" aria-label="مصروف جديد">－<span>مصروف</span></button></div><button data-tab="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>التقارير</span></button><button data-tab="users"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6"/></svg><span>الإعدادات</span></button></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" crossorigin="anonymous"></script>
 <script>
 let KEY='masrofaty1';
@@ -489,7 +526,7 @@ function report(rows){
   const head='<div class="kpis"><div class="box">الدخل<b class="in">'+money(inc)+'</b></div><div class="box">المصروف<b class="out">'+money(out)+'</b></div><div class="box">الصافي<b>'+money(inc-out)+'</b></div><div class="box">نسبة التوفير<b>'+(inc?Math.round((inc-out)/inc*100)+'%':'لا يوجد دخل')+'</b></div></div>';
   const note='<small>الأرقام دي تشمل المدفوع وغير المدفوع، من غير السلف والتحويلات.</small>';
   const accs=()=>box('الحسابات',accounts().map(x=>'<div class="item"><div class="row"><b>'+esc(x.name)+'</b><b style="text-align:left">'+money(x.end)+'</b></div><small>أول المدة '+money(x.open)+'</small><small class="in">داخل '+money(x.inc)+'</small><small class="out">خارج '+money(x.out)+'</small></div>').join('')+'<small>المدفوع بس، وفيه السلف والتحويلات. بيتأثر بفلتر التاريخ والحساب.</small>');
-  if(type==='list') return $('fdir').value?'':'<div class="strip"><div><span>الدخل</span><b class="in">'+money(inc)+'</b></div><div><span>المصروف</span><b class="out">'+money(out)+'</b></div><div><span>الصافي</span><b>'+money(inc-out)+'</b></div><div><span>الحركات</span><b>'+rows.length+'</b></div></div>';
+  if(type==='list') return '<div class="strip"><div><span>الدخل</span><b class="in">'+money(inc)+'</b></div><div><span>المصروف</span><b class="out">'+money(out)+'</b></div><div><span>الصافي</span><b>'+money(inc-out)+'</b></div><div><span>الحركات</span><b>'+rows.length+'</b></div></div>';
   if(type==='acc') return accs();
   if(type==='stmt') return statementView();
   if(type==='io') return head+box('الدخل مقابل المصروف',monthBars(monthly(flow)))+note;
@@ -1098,7 +1135,7 @@ $('showrep').onchange=()=>setPref('showRep',$('showrep').checked);
 $('showpass').onchange=()=>$('upass').type=$('showpass').checked?'text':'password';
 $('showmy').onchange=()=>$('mypass').type=$('showmy').checked?'text':'password';
 
-const EN=new Map([['صرفت','Spent'],['⚙ فلاتر وبحث','⚙ Filters & search'],['الرسم الشهري','Monthly chart'],['▼ الوارد','▼ In'],['▲ المنصرف','▲ Out'],['＋ حساب جديد','＋ New account'],['✎ تعديل أو مسح حساب','✎ Edit or delete account'],['اسم الحساب','Account name'],['أسبوعي','Weekly'],['شهري','Monthly'],['سنوي','Yearly'],['كل المعاملات','All entries'],['الصافي','Net'],['السلف (كل الحسابات)','Loans (all accounts)'],['إظهار الأرقام في الرئيسية','Show numbers on Home'],['الحساب الافتراضي (في كل الشاشات)','Default account (all screens)'],['نسيت كلمة السر؟','Forgot password?'],['كلمة سر جديدة','New password'],['حفظ ودخول','Save and sign in'],['كلمة الاسترجاع','Recovery word'],['كلمة استرجاع (لو نسيت كلمة السر)','Recovery word (if you forget the password)'],['حفظ كلمة الاسترجاع','Save recovery word'],['طلب كلمة السر عند فتح البرنامج','Ask for password on open'],['الحركات','Entries'],['صافي الشهر','Month net'],['الحسابات والمحافظ','Accounts & wallets'],['عرض التفاصيل','View details'],["الرئيسية","Home"],["إضافة","Add"],["التقارير","Reports"],["الإعدادات","Settings"],["عايز تعمل إيه؟","What would you like to do?"],["قيد جديد","New entry"],["لوحة الملخص","Dashboard"],["كل الحركات وتعديلها","All entries & editing"],["كل الحركات","All entries"],["كل الحركات (وتعديلها)","All entries (and editing)"],["كشف حساب","Account statement"],["كشف حساب (وارد ومنصرف)","Account statement (in & out)"],["السلف","Loans"],["إجمالي البنود","Category totals"],["إجمالي البنود (رئيسي وفرعي)","Category totals (main & sub)"],["التبويبات","Categories"],["الحسابات","Accounts"],["البيانات","Data"],["🗂️ التبويبات والحسابات","🗂️ Categories & accounts"],["🌐 اللغة وشاشة الرصيد","🌐 Language & balance display"],["📊 اختيار التقارير","📊 Choose reports"],["💾 البيانات: استخراج وتحميل","💾 Data: export & restore"],["🔒 الأمان","🔒 Security"],["لغة البرنامج","App language"],["الحساب اللي يظهر فوق","Account shown at the top"],["إظهار الرصيد في شاشة الإضافة","Show balance on the Add screen"],["إظهار الرصيد في التقارير","Show balance on Reports"],["إظهار الكل","Show all"],["وضع مختصر","Compact mode"],["كلمة سر جديدة ليك","New password"],["إظهار كلمة السر","Show password"],["تغيير كلمة السر","Change password"],["تسجيل خروج","Log out"],["تسجيل الدخول","Sign in"],["إنشاء حساب المدير","Create your account"],["بياناتك الحالية هتتربط بالحساب ده. احفظ كلمة السر كويس، مفيش طريقة لاسترجاعها.","Your current data will be linked to this account. Keep the password safe; it cannot be recovered."],["اسم المستخدم","User name"],["كلمة السر","Password"],["افتكرني على الموبيل ده","Remember me on this phone"],["دخول","Sign in"],["إنشاء ودخول","Create and sign in"],["اسم المستخدم أو كلمة السر غلط.","Wrong user name or password."],["اكتب اسم، وكلمة سر 4 حروف أو أرقام على الأقل.","Enter a name and a password of at least 4 characters."],["كلمة السر 4 على الأقل.","Password needs at least 4 characters."],["اتغيرت كلمة السر","Password changed"],["اتحفظ الاختيار","Saved"],["▼ إجمالي الوارد","▼ Total in"],["▲ إجمالي المنصرف","▲ Total out"],["الرصيد الكلي","Total balance"],["آخر 6 شهور:","Last 6 months:"],["■ وارد","■ In"],["■ منصرف","■ Out"],["كل الحسابات","All accounts"],["⏰ حان وقت النسخة الاحتياطية، دوس للحفظ","⏰ Backup is due, tap to save"],["النوع","Type"],["المبلغ","Amount"],["مصروف","Expense"],["إيراد","Income"],["قرض (سلفت حد)","Loan (I lent)"],["قرض","Loan"],["رد القرض","Repayment"],["التاريخ","Date"],["الحساب","Account"],["التبويب الأول","Main category"],["التبويب الثاني","Sub category"],["اختار","Choose"],["بدون فرعي","No sub category"],["المستفيد","Payee"],["اسم الشخص الجديد","New person name"],["الشخص","Person"],["اختار الشخص","Choose person"],["+ شخص جديد","+ New person"],["الحالة","Status"],["مدفوع","Paid"],["غير مدفوع","Unpaid"],["ملاحظات","Notes"],["حفظ الحركة","Save entry"],["حفظ التعديل","Save changes"],["اتحفظت الحركة","Entry saved"],["اكتب مبلغ أكبر من صفر واختار البند.","Enter an amount above zero and choose a category."],["اكتب اسم الشخص الأول.","Enter the person's name first."],["🧮 آلة حاسبة","🧮 Calculator"],["استخدم المبلغ","Use amount"],["نقدي","Cash"],["البنك","Bank"],["كارت ائتمان","Credit card"],["تعديل","Edit"],["مسح","Delete"],["اضغط تاني للمسح","Tap again to delete"],["تأكيد المسح","Confirm delete"],["مفيش سلف مفتوحة.","No open loans."],["مفيش حركات. ضيف حركة أو غيّر الفلتر.","No entries. Add one or change the filters."],["مفيش بيانات في الفترة دي.","No data for this period."],["التقرير","Report"],["حسب الحساب","By account"],["الدخل مقابل المصروف (شهري)","Income vs expense (monthly)"],["الدخل مقابل المصروف","Income vs expense"],["حسب المستفيد","By payee"],["من","From"],["إلى","To"],["وارد / منصرف","In / out"],["وارد","In"],["منصرف","Out"],["الكل","All"],["ابحث في","Search in"],["كل الخانات","All fields"],["البيان","Description"],["اختار من القايمة","Pick from list"],["الشرط","Condition"],["يساوي","Equals"],["أكبر من >","Greater than >"],["أقل من <","Less than <"],["🔍 بحث","🔍 Search"],["كلمة أو رقم، أو >50","Word or number, or >50"],["✕ مسح كل الفلاتر","✕ Clear filters"],["تنزيل ملف إكسيل","Download Excel"],["ترتيب","Sort"],["الاسم","Name"],["القيمة","Value"],["الأحدث أولاً ↓","Newest ↓"],["الأقدم أولاً ↑","Oldest ↑"],["أ ← ي ↑","A → Z ↑"],["ي ← أ ↓","Z → A ↓"],["الأكبر أولاً ↓","Largest ↓"],["الأصغر أولاً ↑","Smallest ↑"],["الدخل","Income"],["المصروف","Expense"],["الصافي","Net"],["نسبة التوفير","Savings rate"],["لا يوجد دخل","No income"],["المصروفات","Expenses"],["الإيرادات","Income"],["الإجمالي الكلي","Grand total"],["رسم المصروفات","Expense chart"],["توزيع المصروفات","Expense breakdown"],["آخر 6 شهور في الفترة","Last 6 months in period"],["أكبر 5 بنود","Top 5 categories"],["مؤشرات","Indicators"],["دخل","Income"],["المصروف حسب المستفيد","Expense by payee"],["بدون مستفيد","No payee"],["الباقي على كل شخص (كل الفترات)","Owed by each person (all time)"],["المدفوع بس، وفيه السلف والتحويلات. بيتأثر بفلتر التاريخ والحساب.","Paid only, including loans and transfers. Follows date and account filters."],["الأرقام دي تشمل المدفوع وغير المدفوع، من غير السلف والتحويلات.","Includes paid and unpaid; excludes loans and transfers."],["رصيد أول المدة","Opening balance"],["رصيد آخر المدة","Closing balance"],["اختار الحساب من القايمة فوق علشان يظهر الوارد والمنصرف.","Choose an account above to see money in and out."],["الباقي","Other"],["📁 اختيار فولدر الحفظ","📁 Choose backup folder"],["حفظ نسخة الآن","Back up now"],["الحفظ الدوري (إكسيل)","Scheduled backup (Excel)"],["كل","Every"],["متوقف","Off"],["يوم","Day"],["3 أيام","3 days"],["أسبوع","Week"],["أسبوعين","2 weeks"],["شهر","Month"],["استرجاع البيانات","Restore data"],["البيانات محفوظة على الموبايل ده بس. خد نسخة احتياطية كل فترة وابعتها لنفسك.","Data is stored on this phone only. Back it up regularly."],["تجهيز نسخة احتياطية","Prepare text backup"],["استرجاع من النص اللي في المربع","Restore from the text box"],["استرجاع من ملف إكسيل صدرته من هنا","Restore from an exported Excel file"],["مسح كل البيانات (Reset)","Erase all data (Reset)"],["تم الاسترجاع","Restored"],["النسخة مش صحيحة أو ناقصة. الصق النص كامل.","Invalid or incomplete backup."],["حساب جديد","New account"],["إضافة حساب","Add account"],["اختار حساب علشان تعدله","Account to edit"],["الاسم الجديد","New name"],["تعديل الاسم","Rename"],["مسح الحساب","Delete account"],["بنود المصروفات","Expense categories"],["بنود الإيرادات","Income categories"],["البند الرئيسي","Main category"],["الفرعي","Sub category"],["حفظ الاسم","Save name"]]);
+const EN=new Map([['تحويل بين الحسابات','Transfer between accounts'],['إلى حساب','To account'],['＋ تبويب جديد','＋ New category'],['حفظ التبويب واختياره','Save and select'],['اتضاف التبويب','Category added'],['اتحفظ التحويل','Transfer saved'],['اختار حسابين مختلفين.','Choose two different accounts.'],['صرفت','Spent'],['⚙ فلاتر وبحث','⚙ Filters & search'],['الرسم الشهري','Monthly chart'],['▼ الوارد','▼ In'],['▲ المنصرف','▲ Out'],['＋ حساب جديد','＋ New account'],['✎ تعديل أو مسح حساب','✎ Edit or delete account'],['اسم الحساب','Account name'],['أسبوعي','Weekly'],['شهري','Monthly'],['سنوي','Yearly'],['كل المعاملات','All entries'],['الصافي','Net'],['السلف (كل الحسابات)','Loans (all accounts)'],['إظهار الأرقام في الرئيسية','Show numbers on Home'],['الحساب الافتراضي (في كل الشاشات)','Default account (all screens)'],['نسيت كلمة السر؟','Forgot password?'],['كلمة سر جديدة','New password'],['حفظ ودخول','Save and sign in'],['كلمة الاسترجاع','Recovery word'],['كلمة استرجاع (لو نسيت كلمة السر)','Recovery word (if you forget the password)'],['حفظ كلمة الاسترجاع','Save recovery word'],['طلب كلمة السر عند فتح البرنامج','Ask for password on open'],['الحركات','Entries'],['صافي الشهر','Month net'],['الحسابات والمحافظ','Accounts & wallets'],['عرض التفاصيل','View details'],["الرئيسية","Home"],["إضافة","Add"],["التقارير","Reports"],["الإعدادات","Settings"],["عايز تعمل إيه؟","What would you like to do?"],["قيد جديد","New entry"],["لوحة الملخص","Dashboard"],["كل الحركات وتعديلها","All entries & editing"],["كل الحركات","All entries"],["كل الحركات (وتعديلها)","All entries (and editing)"],["كشف حساب","Account statement"],["كشف حساب (وارد ومنصرف)","Account statement (in & out)"],["السلف","Loans"],["إجمالي البنود","Category totals"],["إجمالي البنود (رئيسي وفرعي)","Category totals (main & sub)"],["التبويبات","Categories"],["الحسابات","Accounts"],["البيانات","Data"],["🗂️ التبويبات والحسابات","🗂️ Categories & accounts"],["🌐 اللغة وشاشة الرصيد","🌐 Language & balance display"],["📊 اختيار التقارير","📊 Choose reports"],["💾 البيانات: استخراج وتحميل","💾 Data: export & restore"],["🔒 الأمان","🔒 Security"],["لغة البرنامج","App language"],["الحساب اللي يظهر فوق","Account shown at the top"],["إظهار الرصيد في شاشة الإضافة","Show balance on the Add screen"],["إظهار الرصيد في التقارير","Show balance on Reports"],["إظهار الكل","Show all"],["وضع مختصر","Compact mode"],["كلمة سر جديدة ليك","New password"],["إظهار كلمة السر","Show password"],["تغيير كلمة السر","Change password"],["تسجيل خروج","Log out"],["تسجيل الدخول","Sign in"],["إنشاء حساب المدير","Create your account"],["بياناتك الحالية هتتربط بالحساب ده. احفظ كلمة السر كويس، مفيش طريقة لاسترجاعها.","Your current data will be linked to this account. Keep the password safe; it cannot be recovered."],["اسم المستخدم","User name"],["كلمة السر","Password"],["افتكرني على الموبيل ده","Remember me on this phone"],["دخول","Sign in"],["إنشاء ودخول","Create and sign in"],["اسم المستخدم أو كلمة السر غلط.","Wrong user name or password."],["اكتب اسم، وكلمة سر 4 حروف أو أرقام على الأقل.","Enter a name and a password of at least 4 characters."],["كلمة السر 4 على الأقل.","Password needs at least 4 characters."],["اتغيرت كلمة السر","Password changed"],["اتحفظ الاختيار","Saved"],["▼ إجمالي الوارد","▼ Total in"],["▲ إجمالي المنصرف","▲ Total out"],["الرصيد الكلي","Total balance"],["آخر 6 شهور:","Last 6 months:"],["■ وارد","■ In"],["■ منصرف","■ Out"],["كل الحسابات","All accounts"],["⏰ حان وقت النسخة الاحتياطية، دوس للحفظ","⏰ Backup is due, tap to save"],["النوع","Type"],["المبلغ","Amount"],["مصروف","Expense"],["إيراد","Income"],["قرض (سلفت حد)","Loan (I lent)"],["قرض","Loan"],["رد القرض","Repayment"],["التاريخ","Date"],["الحساب","Account"],["التبويب الأول","Main category"],["التبويب الثاني","Sub category"],["اختار","Choose"],["بدون فرعي","No sub category"],["المستفيد","Payee"],["اسم الشخص الجديد","New person name"],["الشخص","Person"],["اختار الشخص","Choose person"],["+ شخص جديد","+ New person"],["الحالة","Status"],["مدفوع","Paid"],["غير مدفوع","Unpaid"],["ملاحظات","Notes"],["حفظ الحركة","Save entry"],["حفظ التعديل","Save changes"],["اتحفظت الحركة","Entry saved"],["اكتب مبلغ أكبر من صفر واختار البند.","Enter an amount above zero and choose a category."],["اكتب اسم الشخص الأول.","Enter the person's name first."],["🧮 آلة حاسبة","🧮 Calculator"],["استخدم المبلغ","Use amount"],["نقدي","Cash"],["البنك","Bank"],["كارت ائتمان","Credit card"],["تعديل","Edit"],["مسح","Delete"],["اضغط تاني للمسح","Tap again to delete"],["تأكيد المسح","Confirm delete"],["مفيش سلف مفتوحة.","No open loans."],["مفيش حركات. ضيف حركة أو غيّر الفلتر.","No entries. Add one or change the filters."],["مفيش بيانات في الفترة دي.","No data for this period."],["التقرير","Report"],["حسب الحساب","By account"],["الدخل مقابل المصروف (شهري)","Income vs expense (monthly)"],["الدخل مقابل المصروف","Income vs expense"],["حسب المستفيد","By payee"],["من","From"],["إلى","To"],["وارد / منصرف","In / out"],["وارد","In"],["منصرف","Out"],["الكل","All"],["ابحث في","Search in"],["كل الخانات","All fields"],["البيان","Description"],["اختار من القايمة","Pick from list"],["الشرط","Condition"],["يساوي","Equals"],["أكبر من >","Greater than >"],["أقل من <","Less than <"],["🔍 بحث","🔍 Search"],["كلمة أو رقم، أو >50","Word or number, or >50"],["✕ مسح كل الفلاتر","✕ Clear filters"],["تنزيل ملف إكسيل","Download Excel"],["ترتيب","Sort"],["الاسم","Name"],["القيمة","Value"],["الأحدث أولاً ↓","Newest ↓"],["الأقدم أولاً ↑","Oldest ↑"],["أ ← ي ↑","A → Z ↑"],["ي ← أ ↓","Z → A ↓"],["الأكبر أولاً ↓","Largest ↓"],["الأصغر أولاً ↑","Smallest ↑"],["الدخل","Income"],["المصروف","Expense"],["الصافي","Net"],["نسبة التوفير","Savings rate"],["لا يوجد دخل","No income"],["المصروفات","Expenses"],["الإيرادات","Income"],["الإجمالي الكلي","Grand total"],["رسم المصروفات","Expense chart"],["توزيع المصروفات","Expense breakdown"],["آخر 6 شهور في الفترة","Last 6 months in period"],["أكبر 5 بنود","Top 5 categories"],["مؤشرات","Indicators"],["دخل","Income"],["المصروف حسب المستفيد","Expense by payee"],["بدون مستفيد","No payee"],["الباقي على كل شخص (كل الفترات)","Owed by each person (all time)"],["المدفوع بس، وفيه السلف والتحويلات. بيتأثر بفلتر التاريخ والحساب.","Paid only, including loans and transfers. Follows date and account filters."],["الأرقام دي تشمل المدفوع وغير المدفوع، من غير السلف والتحويلات.","Includes paid and unpaid; excludes loans and transfers."],["رصيد أول المدة","Opening balance"],["رصيد آخر المدة","Closing balance"],["اختار الحساب من القايمة فوق علشان يظهر الوارد والمنصرف.","Choose an account above to see money in and out."],["الباقي","Other"],["📁 اختيار فولدر الحفظ","📁 Choose backup folder"],["حفظ نسخة الآن","Back up now"],["الحفظ الدوري (إكسيل)","Scheduled backup (Excel)"],["كل","Every"],["متوقف","Off"],["يوم","Day"],["3 أيام","3 days"],["أسبوع","Week"],["أسبوعين","2 weeks"],["شهر","Month"],["استرجاع البيانات","Restore data"],["البيانات محفوظة على الموبايل ده بس. خد نسخة احتياطية كل فترة وابعتها لنفسك.","Data is stored on this phone only. Back it up regularly."],["تجهيز نسخة احتياطية","Prepare text backup"],["استرجاع من النص اللي في المربع","Restore from the text box"],["استرجاع من ملف إكسيل صدرته من هنا","Restore from an exported Excel file"],["مسح كل البيانات (Reset)","Erase all data (Reset)"],["تم الاسترجاع","Restored"],["النسخة مش صحيحة أو ناقصة. الصق النص كامل.","Invalid or incomplete backup."],["حساب جديد","New account"],["إضافة حساب","Add account"],["اختار حساب علشان تعدله","Account to edit"],["الاسم الجديد","New name"],["تعديل الاسم","Rename"],["مسح الحساب","Delete account"],["بنود المصروفات","Expense categories"],["بنود الإيرادات","Income categories"],["البند الرئيسي","Main category"],["الفرعي","Sub category"],["حفظ الاسم","Save name"]]);
 const PAT=[[/^أهلاً /,'Hello '],[/^رصيد (.+)$/,(m,a)=>'Balance: '+(EN.get(a)||a)],[/^مصروفات الشهر: /,'This month’s spending: '],[/^داخل باسم: /,'Signed in as: '],
 [/^متوسط يوم الصرف: /,'Average per spending day: '],[/^عدد الحركات: /,'Entries: '],[/^سلف لسه برة: /,'Outstanding loans: '],[/^أول المدة /,'Opening '],[/^داخل /,'In '],[/^خارج /,'Out '],
 [/^وارد /,'In '],[/^منصرف /,'Out '],[/^الرصيد: /,'Balance: '],[/^الصافي: /,'Net: '],[/^باقي عليه /,'Owes '],[/^له عندك /,'You owe '],[/^كشف /,'Statement: '],[/^الفولدر: لسه ما اخترتش/,'Folder: not chosen'],[/^الفولدر: /,'Folder: '],[/آخر حفظ: مفيش/,'Last backup: none'],[/آخر حفظ: /,'Last backup: '],[/^— بدون فرعي$/,'— No sub category']];
@@ -1145,6 +1182,78 @@ $('mnext').onclick=()=>shiftMonth(1);
 $('eye').onclick=()=>setPref('hide',!prefs().hide);
 $('cards').addEventListener?.('toggle',e=>{const k=e.target.dataset.key;if(k)e.target.open?openCards.add(k):openCards.delete(k)},true);
 setLang(lang);
+
+// ===== التحويل، زرار الإضافة المقسوم، وتبويب جديد =====
+const XFER='تحويلات - بين حساباتي';
+const _applyType=applyType, _fillCats=fillCats, _render=render, _drawDash=drawDash;
+applyType=function(){
+  _applyType();
+  const k=$('type').value, tf=k==='transfer';
+  $('tobox').hidden=!tf; $('prow').hidden=tf;
+  if(tf){$('catbox').hidden=true;$('cat').required=false;
+    $('toacc').innerHTML=ACCS.map(a=>'<option value="'+esc(a)+'">'+esc(a)+'</option>').join('');
+    $('toacc').value=ACCS.find(a=>a!==$('acc').value)||''}
+  $('nc').hidden=k!=='in'&&k!=='out'; $('ncbox').hidden=true;
+  $('form').dataset.t=k;
+};
+fillCats=function(keep,pick){
+  _fillCats(keep,pick);
+  if(!keep) [...($('mcat').options||[])].forEach(o=>{if(o.value==='تحويلات')o.remove()});
+};
+const _submit=$('form').onsubmit;
+$('form').onsubmit=e=>{
+  if($('type').value!=='transfer') return _submit(e);
+  e.preventDefault();
+  const amount=parseAmount($('amount').value), from=$('acc').value, to=$('toacc').value;
+  if(!amount){$('msg').textContent='اكتب مبلغ أكبر من صفر.';return}
+  if(!to||from===to){$('msg').textContent='اختار حسابين مختلفين.';return}
+  const pair=editing||Date.now(), base={pair,amount,cat:XFER,date:$('date').value,payee:'',status:'مدفوع',note:$('note').value.trim()};
+  const list=[...data.filter(t=>t.pair!==pair),{...base,id:pair,type:'out',acc:from},{...base,id:pair+1,type:'in',acc:to}];
+  if(store(list)){reset();$('msg').textContent='اتحفظ التحويل';render()}else $('msg').textContent='الحفظ فشل.';
+};
+const _list=$('list').onclick;
+$('list').onclick=e=>{
+  const d=e.target.dataset, t=data.find(x=>x.id==(d.edit||d.del));
+  if(!t?.pair) return _list(e);
+  const legs=data.filter(x=>x.pair===t.pair), o=legs.find(x=>x.type==='out'), i=legs.find(x=>x.type==='in');
+  if(d.edit&&o&&i){
+    tab('add'); reset(); editing=t.pair; $('type').value='transfer'; applyType();
+    $('acc').value=o.acc; $('toacc').value=i.acc; $('amount').value=o.amount/100; $('date').value=o.date; $('note').value=o.note;
+    $('save').textContent='حفظ التعديل'; scrollTo(0,0);
+  }else if(d.del){
+    if(asking==d.del){store(data.filter(x=>x.pair!==t.pair));asking=null}else asking=Number(d.del);
+    render();
+  }
+};
+document.addEventListener?.('click',e=>{
+  const k=e.target.closest?.('[data-add]')?.dataset.add; if(!k) return;
+  tab('add'); reset(); $('type').value=k; fillCats(); applyType(); render(); scrollTo(0,0);
+});
+$('nc').onclick=()=>{
+  $('ncbox').hidden=!$('ncbox').hidden; $('ncm').value=$('mcat').value; $('ncs').value='';
+  $('mains2').innerHTML=Object.keys(guide[$('type').value]||{}).map(m=>'<option value="'+esc(m)+'">').join('');
+};
+$('ncsave').onclick=()=>{
+  const k=$('type').value, m=$('ncm').value.trim(), x=$('ncs').value.trim(), g=guide[k];
+  if(badName(m)||x.includes(' - ')){$('msg').textContent='اكتب اسم التبويب، ومن غير " - ".';return}
+  const subs=Object.hasOwn(g,m)?g[m]:[];
+  if(!saveGuide({...guide,[k]:{...g,[m]:x&&!subs.includes(x)?[...subs,x]:subs}})){$('msg').textContent='الحفظ فشل.';return}
+  fillCats('',m); $('cat').value=x?full(m,x):$('cat').value; $('ncbox').hidden=true; $('msg').textContent='اتضاف التبويب';
+};
+$('echips').onclick=e=>{const d=e.target.dataset.d;if(d!==undefined){$('fdir').value=d;render()}};
+render=function(){
+  _render();
+  const d=$('fdir').value;
+  $('echips').querySelectorAll?.('button').forEach(b=>b.classList.toggle('on',b.dataset.d===d));
+  if(d){const ok=new Set(data.filter(t=>isIn(t)===(d==='in')).map(t=>main(t.cat)));
+    [...($('fcat').options||[])].forEach(o=>{if(o.value&&!ok.has(o.value))o.remove()})}
+};
+drawDash=function(){
+  _drawDash(); if(!me) return;
+  const p=prefs(), hide=!!p.hide||p.showHome===false, n=v=>hide?'••••':(v/100||0).toLocaleString('en-US');
+  const rows=ACCS.map(a=>{const l=paid().filter(t=>t.acc===a);return {a,l:l.length,inc:sum(l.filter(isIn)),out:-sum(l.filter(t=>!isIn(t))),end:sum(l)}}).filter(x=>x.l);
+  $('hacct').innerHTML='<div class="ah"><b>الحسابات</b><span>وارد</span><span>منصرف</span><span>الرصيد</span></div>'+rows.map(x=>'<div class="ar"><span>'+esc(x.a)+'</span><span class="in">'+n(x.inc)+'</span><span class="out">'+n(x.out)+'</span><b>'+n(x.end)+'</b></div>').join('');
+};
 queueMicrotask(autoLogin);
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.();
