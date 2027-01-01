@@ -1451,6 +1451,156 @@ queueMicrotask(autoLogin);
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.();
 authScreen();
+
+// ===== شجرة التبويبات + اختيار بحث + اقتراح من الملاحظات =====
+(()=>{
+const S=' - ', LOCK=[NEW,OLD,'تحويلات'];
+const norm=s=>String(s||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[\u064B-\u0652]/g,'').trim();
+const hkey=()=>GKEY+'-hide';
+const hidden=()=>{try{return new Set(JSON.parse(localStorage.getItem(hkey()))||[])}catch(e){return new Set()}};
+const setHid=s=>{try{localStorage.setItem(hkey(),JSON.stringify([...s]))}catch(e){}};
+const paths=t=>Object.entries(guide[t]).flatMap(([m,a])=>a.length?a.map(x=>m+S+x):[m]);
+const all=t=>{const set=new Set();[...paths(t),...data.filter(d=>d.type===t).map(d=>d.cat)].forEach(p=>{const a=p.split(S);a.forEach((_,i)=>set.add(a.slice(0,i+1).join(S)))});return [...set]};
+const under=(c,k)=>c===k||c.startsWith(k+S);
+const count=(t,k)=>data.filter(d=>d.type===t&&under(d.cat,k)).length;
+const depth=k=>k.split(S).length, last=k=>k.split(S).pop(), up=k=>k.split(S).slice(0,-1).join(S);
+const kids=(list,p)=>list.filter(k=>up(k)===p).sort((a,b)=>a.localeCompare(b,'ar'));
+
+document.head.insertAdjacentHTML('beforeend','<style>#catbox,#l3box,#gtype,#glist,#gadd,#rename,#guide .box:has(#gtype){display:none!important}.tn{display:flex;gap:6px;align-items:center;margin:2px 0}.tn>button{margin:0;width:auto}.tn .nm{flex:1;text-align:start;background:none;border:0;color:inherit;padding:10px 4px}.tn small{opacity:.6}.off{opacity:.45}#sheet{position:fixed;inset:0;z-index:50;background:#0008;display:flex;align-items:flex-end}#sheet[hidden]{display:none}#sheet>div{width:100%;max-height:85%;overflow:auto;margin:0;border-radius:18px 18px 0 0}#sug button{display:block;width:100%;text-align:start;margin:4px 0}</style>');
+
+// عرض الشجرة
+function tree(t,mode,q,open,p=''){
+  const list=all(t), hid=hidden(), nq=norm(q);
+  const walk=p=>kids(list,p).map(k=>{
+    const off=[...hid].some(h=>h.startsWith(t+'|')&&under(k,h.slice(t.length+1)));
+    if(off&&mode==='pick') return '';
+    const ch=kids(list,k), inner=ch.length&&(nq||open.has(k))?walk(k):'';
+    if(nq&&!norm(k).includes(nq)&&!ch.some(()=>list.some(x=>under(x,k)&&norm(x).includes(nq)))) return '';
+    const self=mode==='pick'&&ch.length&&open.has(k)&&data.some(d=>d.type===t&&d.cat===k)?'<div class="tn" style="padding-inline-start:'+depth(k)*18+'px"><button type="button" class="nm" data-pick="'+esc(k)+'">'+esc(last(k))+' (نفسه)</button></div>':'';
+    return '<div class="tn'+(off?' off':'')+'" style="padding-inline-start:'+(depth(k)-1)*18+'px"><button type="button" class="nm" '+(ch.length?'data-open':mode==='pick'?'data-pick':'data-menu')+'="'+esc(k)+'">'+(ch.length?(open.has(k)||nq?'▾ ':'◂ '):'• ')+(depth(k)===1?'<b>'+esc(last(k))+'</b>':esc(last(k)))+' <small>'+count(t,k)+'</small></button>'+(mode==='edit'?'<button type="button" data-menu="'+esc(k)+'" aria-label="خيارات">⋮</button>':'')+'</div>'+self+inner;
+  }).join('');
+  return walk(p);
+}
+
+document.body.insertAdjacentHTML('beforeend','<div id="sheet" hidden><div class="box"></div></div>');
+const sheet=$('sheet'), body=sheet.firstChild;
+const close=()=>{sheet.hidden=true};
+const show=h=>{body.innerHTML=h+'<button type="button" data-x>إغلاق</button>';sheet.hidden=false};
+
+// شاشة إدارة التبويبات
+let mt='out', mopen=new Set(), undo=null;
+$('guide').insertAdjacentHTML('beforeend','<div class="box" id="tm"><div class="row"><button type="button" data-t="out">مصروفات</button><button type="button" data-t="in">إيرادات</button></div><input id="tq" type="search" placeholder="🔍 ابحث عن تبويب"><button type="button" data-new>＋ تبويب رئيسي</button><div id="tmsg" role="status"></div><button type="button" id="tundo" hidden>↩ تراجع عن آخر تعديل</button><div id="tlist"></div></div>');
+const draw=()=>{$('tlist').innerHTML=tree(mt,'edit',$('tq').value,mopen)||'<p>مفيش نتيجة.</p>';document.querySelectorAll('#tm [data-t]').forEach(b=>b.style.fontWeight=b.dataset.t===mt?'700':'400')};
+const _rg=renderGuide; renderGuide=function(){_rg();draw()};
+document.addEventListener('click',e=>{if(e.target.closest('[data-go="guide"]'))setTimeout(draw)});
+$('tq').oninput=draw;
+
+// كل التعديلات بتمر من هنا: القايمة والحركات القديمة سوا
+function apply(t,list,ps,msg){
+  const before={data,guide}, g={};
+  ps.forEach(p=>{const [m,...r]=p.split(S);g[m]=g[m]||[];if(r.length&&!g[m].includes(r.join(S)))g[m].push(r.join(S))});
+  if(list!==data&&!store(list)){$('tmsg').textContent='الحفظ فشل.';return}
+  if(!saveGuide({...guide,[t]:g})){store(before.data);$('tmsg').textContent='الحفظ فشل.';return}
+  undo=before; $('tundo').hidden=false; close(); reset(); render(); draw(); $('tmsg').textContent=msg;
+}
+function remap(t,from,to){
+  const f=c=>under(c,from)?to+c.slice(from.length):c;
+  const ps=paths(t).map(f); if(up(from)) ps.push(up(from));
+  const hid=hidden(); setHid(new Set([...hid].map(h=>h.startsWith(t+'|')?t+'|'+f(h.slice(t.length+1)):h)));
+  apply(t,data.map(d=>d.type===t&&under(d.cat,from)?{...d,cat:f(d.cat)}:d),[...new Set(ps)],'تم. اتعدلت الحركات القديمة كمان.');
+}
+$('tundo').onclick=()=>{if(!undo||!store(undo.data))return;saveGuide(undo.guide);undo=null;$('tundo').hidden=true;reset();render();draw();$('tmsg').textContent='رجع زي ما كان.'};
+
+let cur='';
+const tall=(t,k)=>Math.max(...all(t).filter(x=>under(x,k)).map(depth))-depth(k)+1;
+const btn=(a,l)=>'<button type="button" data-a="'+a+'">'+l+'</button>';
+function menu(k){
+  cur=k; const lock=LOCK.includes(k), off=hidden().has(mt+'|'+k);
+  show('<b>'+esc(k)+'</b>'+(depth(k)<3?btn('add','＋ إضافة تحته'):'')+(lock?'':btn('ren','✎ تعديل الاسم')+btn('move','↪ نقل')+btn('merge','⇄ دمج في تبويب تاني'))+btn('hide',off?'👁 إظهار':'🙈 إخفاء من الاختيار')+(lock?'':btn('del','🗑 مسح')));
+}
+const ask=(title,val,act)=>show('<b>'+esc(title)+'</b><input id="tname" value="'+esc(val)+'">'+btn(act,'حفظ'));
+const choose=(title,opts,act)=>show('<b>'+esc(title)+'</b><select id="tsel">'+opts.map(o=>opt(o,o||'مستوى رئيسي')).join('')+'</select><small>هيتأثر '+count(mt,cur)+' حركة.</small>'+btn(act,'تأكيد'));
+function action(a){
+  const k=cur, list=all(mt), name=$('tname')?.value.trim();
+  if(a==='add') return ask(k?'تبويب جديد تحت '+last(k):'تبويب رئيسي جديد','','add2');
+  if(a==='ren') return ask('الاسم الجديد',last(k),'ren2');
+  if(a==='add2'||a==='ren2'){
+    const to=[a==='add2'?k:up(k),name].filter(Boolean).join(S);
+    if(badName(name)||list.includes(to)){body.querySelector('b').textContent='اكتب اسم جديد من غير " - " (أو استخدم الدمج).';return}
+    if(a==='ren2') return remap(mt,k,to);
+    if(k) mopen.add(k);
+    return apply(mt,data,[...paths(mt),to],'اتضاف.');
+  }
+  if(a==='move'||a==='merge'){
+    const h=tall(mt,k), opts=list.filter(x=>!under(x,k)&&(a==='move'?depth(x)+h<=3&&x!==up(k):depth(x)+h-1<=3)).sort((x,y)=>x.localeCompare(y,'ar'));
+    if(a==='move'&&up(k)) opts.unshift('');
+    return opts.length?choose(a==='move'?'انقل "'+last(k)+'" تحت':'ادمج "'+last(k)+'" في',opts,a+'2'):show('<p>مفيش مكان مناسب (الحد 3 مستويات).</p>');
+  }
+  if(a==='move2'){const to=[$('tsel').value,last(k)].filter(Boolean).join(S);if(list.includes(to)){body.querySelector('b').textContent='فيه تبويب بنفس الاسم هناك، استخدم الدمج.';return}return remap(mt,k,to)}
+  if(a==='merge2') return remap(mt,k,$('tsel').value);
+  if(a==='hide'){const s=hidden(), x=mt+'|'+k;s.has(x)?s.delete(x):s.add(x);setHid(s);close();return draw()}
+  if(a==='del'){
+    if(count(mt,k)) return show('<p>عليه '+count(mt,k)+' حركة. استخدم الدمج أو الإخفاء علشان ما يضيعش تبويبها.</p>');
+    return show('<p>تمسح "'+esc(last(k))+'" وكل اللي تحته؟</p>'+btn('del2','تأكيد المسح'));
+  }
+  if(a==='del2'){const ps=paths(mt).filter(p=>!under(p,k));if(up(k))ps.push(up(k));return apply(mt,data,[...new Set(ps)],'اتمسح.')}
+}
+$('tm').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; const d=b.dataset;
+  if(d.t){mt=d.t;mopen.clear();draw()}
+  else if('open' in d){mopen.has(d.open)?mopen.delete(d.open):mopen.add(d.open);draw()}
+  else if(d.menu) menu(d.menu);
+  else if('new' in d){cur='';action('add')}
+});
+
+// شاشة اختيار التبويب
+$('catbox').insertAdjacentHTML('beforebegin','<button type="button" id="pickcat"></button>');
+const label3=()=>{const t=$('type').value;$('pickcat').hidden=t!=='in'&&t!=='out';$('pickcat').textContent='🗂️ '+($('cat').value?$('cat').value.split(S).join(' ‹ '):'اختار التبويب')};
+let popen=new Set();
+const plist=()=>{
+  const t=$('type').value, q=$('pq').value, freq=new Map(), hid=hidden();
+  data.filter(d=>d.type===t).slice(-600).forEach(d=>{if(![...hid].some(h=>h.startsWith(t+'|')&&under(d.cat,h.slice(t.length+1))))freq.set(d.cat,(freq.get(d.cat)||0)+1)});
+  const top=q?'':[...freq].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([c])=>'<button type="button" data-pick="'+esc(c)+'">'+esc(c.split(S).slice(-2).join(' ‹ '))+'</button>').join('');
+  $('plist').innerHTML=(top?'<small>الأكثر استخداماً</small><div>'+top+'</div><hr>':'')+(tree(t,'pick',q,popen)||'<p>مفيش نتيجة.</p>');
+};
+$('pickcat').onclick=()=>{popen=new Set();show('<input id="pq" type="search" placeholder="🔍 ابحث عن تبويب"><div id="plist"></div>');$('pq').oninput=plist;plist()};
+sheet.onclick=e=>{
+  const b=e.target.closest('button'), d=b?.dataset;
+  if(e.target===sheet||(d&&'x' in d)) return close();
+  if(!b) return;
+  if(d.a) action(d.a);
+  else if(d.pick){fillCats(d.pick);label3();close()}
+  else if('open' in d){popen.has(d.open)?popen.delete(d.open):popen.add(d.open);plist()}
+};
+const _fc=fillCats; fillCats=function(k,p){_fc(k,p);label3()};
+$('type').addEventListener('change',label3);
+
+// الملاحظات فوق + اقتراح من الحركات القديمة
+const nl=$('note').closest('label');
+$('form').prepend(nl); nl.insertAdjacentHTML('afterend','<div id="sug"></div>');
+$('note').autocomplete='off';
+let found3=[];
+const clear=()=>{$('sug').innerHTML=''};
+$('note').addEventListener('input',()=>{
+  const q=norm($('note').value); found3=[]; if(q.length<2||editing) return clear();
+  const seen=new Set();
+  for(let i=data.length-1;i>=0;i--){const d=data[i], n=norm(d.note);
+    if(d.pair||!n.includes(q)) continue;
+    const key=n+'|'+d.cat+'|'+d.type; if(!seen.has(key)){seen.add(key);found3.push(d)}
+  }
+  found3.sort((a,b)=>b.date.localeCompare(a.date)); found3=found3.slice(0,4);
+  $('sug').innerHTML=found3.map((d,i)=>'<button type="button" data-i="'+i+'"><b>'+esc(d.note)+'</b><br><small>'+esc(last(d.cat))+' • '+money(d.amount)+' • '+esc(d.acc)+'</small></button>').join('');
+});
+$('sug').onclick=e=>{
+  const d=found3[e.target.closest('button')?.dataset.i]; if(!d) return;
+  $('type').value=d.type; fillCats(LOAN[d.type]?'':d.cat); applyType();
+  $('acc').value=d.acc; $('payee').value=d.payee||''; $('status').value=d.status; $('note').value=d.note; $('amount').value=d.amount/100;
+  if(LOAN[d.type]) fillPeople();
+  label3(); clear(); $('msg').textContent='اتملت الحقول، راجع المبلغ ودوس حفظ.';
+};
+const _rs=reset; reset=function(){_rs();clear();label3()};
+label3();
+})();
 </script>
 </body>
 </html>
