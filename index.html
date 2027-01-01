@@ -1679,8 +1679,58 @@ $('qyear').onchange=()=>{$('fyear').value=$('qyear').value;$('fyear').onchange()
 
 // زرار خروج ظاهر + رقم النسخة
 (()=>{
-$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 27)</small></button>');
+$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 28)</small></button>');
 $('exitbtn').onclick=()=>{$('exmsg').textContent='';$('exit').hidden=false};
+})();
+
+// السنة الافتراضية + اختيار التاريخ (سنة ← شهر ← يوم)
+(()=>{
+const key=()=>'masrofaty-defyear-'+(me?me.id:'');
+const pref=()=>{try{return localStorage.getItem(key())||''}catch(e){return ''}};
+const now=()=>new Date().getFullYear();
+const years=()=>[...new Set([String(now()),...data.map(t=>t.date.slice(0,4))])].sort().reverse();
+$('users').insertAdjacentHTML('afterbegin','<div class="box"><label>السنة الافتراضية في التقارير<select id="defyear"></select></label></div>');
+const fillDef=()=>{$('defyear').innerHTML='<option value="">كل السنين</option><option value="now">السنة الحالية</option>'+years().map(y=>'<option>'+y+'</option>').join('');$('defyear').value=pref()};
+const keep=()=>{const y=$('from').value.slice(0,4), el=$('fyear');if(y&&$('from').value===y+'-01-01'&&$('to').value===y+'-12-31'){if(![...el.options].some(o=>o.value===y))el.add(new Option(y,y));el.value=y}};
+const _fy=fillYears; fillYears=function(){_fy();keep()};
+const _r=render; render=function(){_r();keep();if($('qyear')){$('qyear').innerHTML=$('fyear').innerHTML;$('qyear').value=$('fyear').value}};
+const applyDef=()=>{const p=pref(), y=p==='now'?String(now()):p, el=$('fyear');if(y&&![...el.options].some(o=>o.value===y))el.add(new Option(y,y));el.value=y;el.onchange()};
+$('defyear').onchange=()=>{try{localStorage.setItem(key(),$('defyear').value)}catch(e){}applyDef()};
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-tab="users"]')) fillDef();
+  if(e.target.closest('[data-tab="report"],[data-go^="report"]')) setTimeout(applyDef);
+});
+const _u=useUser; useUser=function(u){_u(u);fillDef();applyDef()};
+if(me){fillDef();applyDef()}
+
+const M=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const sheet=$('sheet'), two=n=>String(n).padStart(2,'0');
+let inp, y, m;
+const draw=()=>{
+  const ys=[];for(let i=now()+3;i>=2014;i--)ys.push(i);
+  const b=(a,v,t,on)=>'<button type="button" '+a+'="'+v+'" style="margin:0;padding:10px 0'+(on?';outline:2px solid;font-weight:700':'')+'">'+t+'</button>';
+  const grid=(n,x)=>'<div style="display:grid;grid-template-columns:repeat('+n+',1fr);gap:6px;margin:8px 0">'+x+'</div>';
+  const days=new Date(y,m,0).getDate();
+  sheet.firstChild.innerHTML='<label>السنة<select id="dy">'+ys.map(v=>'<option'+(v===y?' selected':'')+'>'+v+'</option>').join('')+'</select></label>'
+    +grid(4,M.map((n,i)=>b('data-mon',i+1,n,i+1===m)).join(''))
+    +grid(7,Array.from({length:days},(_,i)=>b('data-day',i+1,i+1,inp.value===y+'-'+two(m)+'-'+two(i+1))).join(''))
+    +'<button type="button" data-day="0">النهارده</button>'+(inp.id==='date'?'':'<button type="button" data-day="-1">مسح التاريخ</button>')+'<button type="button" data-x>إلغاء</button>';
+  $('dy').onchange=()=>{y=+$('dy').value;draw()};
+};
+['date','from','to'].forEach(id=>{
+  const el=$(id); el.type='text'; el.readOnly=true; el.inputMode='none';
+  el.addEventListener('click',()=>{inp=el;const d=el.value?el.value.split('-').map(Number):[now(),new Date().getMonth()+1];[y,m]=d;sheet.hidden=false;draw()});
+});
+sheet.addEventListener('click',e=>{
+  const d=e.target.closest('button')?.dataset; if(!d) return;
+  if(d.mon){m=+d.mon;draw()}
+  else if(d.day!==undefined){
+    const n=+d.day, t=new Date();
+    inp.value=n<0?'':n===0?t.getFullYear()+'-'+two(t.getMonth()+1)+'-'+two(t.getDate()):y+'-'+two(m)+'-'+two(n);
+    sheet.hidden=true;
+    inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+});
 })();
 </script>
 </body>
