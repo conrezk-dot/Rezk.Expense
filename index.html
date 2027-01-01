@@ -1639,13 +1639,13 @@ drawQuick();
 // زرار الرجوع
 document.body.insertAdjacentHTML('beforeend','<div id="exit" hidden style="position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:center;justify-content:center;padding:20px"><div class="box" style="width:100%;max-width:360px;text-align:center"><b>هل تريد الخروج وإنهاء الجلسة؟</b><div id="exmsg" role="status"></div><button type="button" class="go" data-e="backup">خد نسخة احتياطية واخرج</button><button type="button" class="go" data-e="out">اخرج من غير نسخة</button><button type="button" data-e="stay" style="margin-top:8px">لا، أريد البقاء</button></div></div>');
 $('exit').style.removeProperty('display');
-let armed=false, leaving=false;
-const arm=()=>{if(!armed&&!leaving){history.pushState({app:1},'');armed=true}};
-// المتصفح بيحترم الرجوع بعد أول لمسة بس
-document.addEventListener('click',arm,true);
+let leaving=false;
+// خطوتين احتياطي في التاريخ، بيتضافوا مع لمسة المستخدم بس (أندرويد بيتجاهل غير كدا)
+const level=()=>history.state?.app||0;
+const arm=()=>{if(!leaving) for(let n=level()+1;n<=2;n++) history.pushState({app:n},'')};
+['pointerup','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,arm,true));
 addEventListener('popstate',()=>{
-  armed=false; if(leaving||!me) return;
-  arm();
+  if(leaving||!me) return;
   if(!$('exit').hidden){$('exit').hidden=true;return}
   const s=$('sheet'); if(!s.hidden){s.hidden=true;return}
   if(curTab!=='home'){go('home');return}
@@ -1653,7 +1653,9 @@ addEventListener('popstate',()=>{
 });
 const leave=()=>{
   leaving=true; $('exit').hidden=true; logout();
-  history.go(-2);
+  const n=level(); history.go(-n-1);
+  // لو البرنامج هو أول صفحة، نرجع للأول ورجوع كمان يقفله
+  setTimeout(()=>{if(level()===n&&n) history.go(-n);$('aerr').textContent='اتقفلت الجلسة. دوس رجوع تاني لو البرنامج لسه مفتوح.'},600);
   setTimeout(()=>{leaving=false},1500);
 };
 $('exit').onclick=async e=>{
@@ -1665,6 +1667,20 @@ $('exit').onclick=async e=>{
   if(!data.length||await backupNow(true)) setTimeout(leave,1200);
   else $('exmsg').textContent='النسخة ما اتحفظتش. جرب تاني أو اخرج من غير نسخة.';
 };
+})();
+
+// اختيار السنة جنب البحث
+(()=>{
+$('q').closest('label').insertAdjacentHTML('beforebegin','<label>ابحث في سنة<select id="qyear"></select></label>');
+const sync=()=>{$('qyear').innerHTML=$('fyear').innerHTML;$('qyear').value=$('fyear').value};
+const _r=render; render=function(){_r();sync()};
+$('qyear').onchange=()=>{$('fyear').value=$('qyear').value;$('fyear').onchange()};
+})();
+
+// زرار خروج ظاهر + رقم النسخة
+(()=>{
+$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 27)</small></button>');
+$('exitbtn').onclick=()=>{$('exmsg').textContent='';$('exit').hidden=false};
 })();
 </script>
 </body>
