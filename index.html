@@ -225,6 +225,7 @@ html:root[data-skin=violet]{--bg:#f3f1f8;--card:#fdfcff;--ink:#3f3a52;--line:#e3
 .hc,.hero,.strip{background:linear-gradient(135deg,var(--g1,#3f6b60),var(--g2,#2f4f58))}
 .hero #periods button.on{color:var(--g2,#2f4f58)}
 .l3{padding-inline-start:16px;opacity:.6}
+#exit[hidden]{display:none}
 </style>
 </head>
 <body class="locked">
@@ -1600,6 +1601,70 @@ $('sug').onclick=e=>{
 };
 const _rs=reset; reset=function(){_rs();clear();label3()};
 label3();
+})();
+
+// ===== تقرير السيارات + تأكيد الخروج + الدخول السريع =====
+carsView=function(){
+  const f=$('from').value, to=$('to').value;
+  const rows=data.filter(t=>main(t.cat)==='السيارات'&&(!f||t.date>=f)&&(!to||t.date<=to));
+  const line=(n,v,c)=>'<div class="row"><span>'+n+'</span><span class="'+(c||'')+'" style="text-align:left">'+money(v)+'</span></div>';
+  const total=a=>a.reduce((s,t)=>s+t.amount,0);
+  const side=(title,list,cls)=>{
+    if(!list.length) return '';
+    const subs=totals(list,t=>t.cat.split(' - ').slice(2).join(' - ')||'عام');
+    return '<div class="item"><b>'+line(title,total(list),cls)+'</b>'+nest(subs,line)+'</div>';
+  };
+  return [...new Set([...CARS.map(c=>c[0]),...rows.map(t=>parts(t.cat)[1]).filter(Boolean)])].map(n=>{
+    const mine=rows.filter(t=>parts(t.cat)[1]===n), outs=mine.filter(t=>t.type==='out'), ins=mine.filter(t=>t.type==='in');
+    return box(esc(n),mine.length?side('إجمالي المصروف',outs,'out')+side('إجمالي الإيراد',ins,'in')+'<b>'+line('الصافي',total(ins)-total(outs))+'</b>':'')
+      +(outs.length?box('مصاريف '+esc(n)+' حسب السنة',bars(totals(outs,t=>t.date.slice(0,4)).sort((a,b)=>b[0].localeCompare(a[0])))):'');
+  }).join('');
+};
+(()=>{
+// الدخول السريع: بنحفظ رقم المستخدم بس، مش كلمة السر
+const QKEY='masrofaty-quick';
+const quick=()=>{try{return JSON.parse(localStorage.getItem(QKEY))||[]}catch(e){return []}};
+const setQuick=(id,on)=>{try{localStorage.setItem(QKEY,JSON.stringify([...quick().filter(x=>x!==id),...(on?[id]:[])]))}catch(e){}};
+$('auth').querySelector('.brand').insertAdjacentHTML('afterend','<div id="qusers"></div>');
+const drawQuick=()=>{$('qusers').innerHTML=users.filter(u=>quick().includes(u.id)).map(u=>'<button type="button" class="go" data-u="'+esc(u.id)+'" style="margin-bottom:10px">👤 '+esc(u.name)+' — دخول</button>').join('')};
+$('qusers').onclick=e=>{const u=users.find(x=>x.id===e.target.dataset.u);if(u){rememberUser(u);useUser(u)}};
+const _as=authScreen; authScreen=function(){_as();drawQuick()};
+const _uu=useUser; useUser=function(u){
+  let r=null; try{r=JSON.parse(localStorage.getItem(RKEY))}catch(e){}
+  setQuick(u.id,r?.id===u.id); _uu(u);
+};
+$('keepme').addEventListener('change',()=>{if(me)setQuick(me.id,$('keepme').checked)});
+drawQuick();
+
+// زرار الرجوع
+document.body.insertAdjacentHTML('beforeend','<div id="exit" hidden style="position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:center;justify-content:center;padding:20px"><div class="box" style="width:100%;max-width:360px;text-align:center"><b>هل تريد الخروج وإنهاء الجلسة؟</b><div id="exmsg" role="status"></div><button type="button" class="go" data-e="backup">خد نسخة احتياطية واخرج</button><button type="button" class="go" data-e="out">اخرج من غير نسخة</button><button type="button" data-e="stay" style="margin-top:8px">لا، أريد البقاء</button></div></div>');
+$('exit').style.removeProperty('display');
+let armed=false, leaving=false;
+const arm=()=>{if(!armed&&!leaving){history.pushState({app:1},'');armed=true}};
+// المتصفح بيحترم الرجوع بعد أول لمسة بس
+document.addEventListener('click',arm,true);
+addEventListener('popstate',()=>{
+  armed=false; if(leaving||!me) return;
+  arm();
+  if(!$('exit').hidden){$('exit').hidden=true;return}
+  const s=$('sheet'); if(!s.hidden){s.hidden=true;return}
+  if(curTab!=='home'){go('home');return}
+  $('exmsg').textContent=''; $('exit').hidden=false;
+});
+const leave=()=>{
+  leaving=true; $('exit').hidden=true; logout();
+  history.go(-2);
+  setTimeout(()=>{leaving=false},1500);
+};
+$('exit').onclick=async e=>{
+  const a=e.target.dataset.e; if(!a) return;
+  e.stopPropagation();
+  if(a==='stay'){$('exit').hidden=true;return}
+  if(a==='out') return leave();
+  $('exmsg').textContent='جاري حفظ النسخة…';
+  if(!data.length||await backupNow(true)) setTimeout(leave,1200);
+  else $('exmsg').textContent='النسخة ما اتحفظتش. جرب تاني أو اخرج من غير نسخة.';
+};
 })();
 </script>
 </body>
