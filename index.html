@@ -226,6 +226,11 @@ html:root[data-skin=violet]{--bg:#f3f1f8;--card:#fdfcff;--ink:#3f3a52;--line:#e3
 .hero #periods button.on{color:var(--g2,#2f4f58)}
 .l3{padding-inline-start:16px;opacity:.6}
 #exit[hidden]{display:none}
+html:root[data-skin=olive]{--bg:#181b10;--card:#222718;--ink:#dde0cb;--line:#3a4128;--main:#66742f;--accent:#b7c675;--head:#2c331c;--headink:#e4e9c8;--in:#a5cf8f;--out:#e0a391;--g1:#5b6a2a;--g2:#353f18;color-scheme:dark}
+html:root[data-skin=plum]{--bg:#f7f1f1;--card:#fffbfb;--ink:#47363a;--line:#eadcdd;--main:#8a4552;--accent:#7c3a48;--head:#f0dfe1;--headink:#52242e;--in:#3f7453;--out:#a8483c;--g1:#93505d;--g2:#65303c;color-scheme:light}
+#tm [data-t].on[data-t=out]{background:var(--out)!important;border-color:var(--out);color:var(--bg)!important}
+#tm [data-t].on[data-t=in]{background:var(--in)!important;border-color:var(--in);color:var(--bg)!important}
+button:active{background:var(--main)!important;color:#fff!important}
 </style>
 </head>
 <body class="locked">
@@ -1491,7 +1496,7 @@ const show=h=>{body.innerHTML=h+'<button type="button" data-x>إغلاق</button
 // شاشة إدارة التبويبات
 let mt='out', mopen=new Set(), undo=null;
 $('guide').insertAdjacentHTML('beforeend','<div class="box" id="tm"><div class="row"><button type="button" data-t="out">مصروفات</button><button type="button" data-t="in">إيرادات</button></div><input id="tq" type="search" placeholder="🔍 ابحث عن تبويب"><button type="button" data-new>＋ تبويب رئيسي</button><div id="tmsg" role="status"></div><button type="button" id="tundo" hidden>↩ تراجع عن آخر تعديل</button><div id="tlist"></div></div>');
-const draw=()=>{$('tlist').innerHTML=tree(mt,'edit',$('tq').value,mopen)||'<p>مفيش نتيجة.</p>';document.querySelectorAll('#tm [data-t]').forEach(b=>b.style.fontWeight=b.dataset.t===mt?'700':'400')};
+const draw=()=>{$('tlist').innerHTML=tree(mt,'edit',$('tq').value,mopen)||'<p>مفيش نتيجة.</p>';document.querySelectorAll('#tm [data-t]').forEach(b=>{b.classList.toggle('on',b.dataset.t===mt);b.setAttribute('aria-pressed',b.dataset.t===mt)})};
 const _rg=renderGuide; renderGuide=function(){_rg();draw()};
 document.addEventListener('click',e=>{if(e.target.closest('[data-go="guide"]'))setTimeout(draw)});
 $('tq').oninput=draw;
@@ -1533,7 +1538,7 @@ function action(a){
     return apply(mt,data,[...paths(mt),to],'اتضاف.');
   }
   if(a==='move'||a==='merge'){
-    const h=tall(mt,k), opts=list.filter(x=>!under(x,k)&&(a==='move'?depth(x)+h<=3&&x!==up(k):depth(x)+h-1<=3)).sort((x,y)=>x.localeCompare(y,'ar'));
+    const h=tall(mt,k), opts=list.filter(x=>!under(x,k)&&!under(x,'تحويلات')&&(a==='move'?depth(x)+h<=3&&x!==up(k):depth(x)+h-1<=3)).sort((x,y)=>x.localeCompare(y,'ar'));
     if(a==='move'&&up(k)) opts.unshift('');
     return opts.length?choose(a==='move'?'انقل "'+last(k)+'" تحت':'ادمج "'+last(k)+'" في',opts,a+'2'):show('<p>مفيش مكان مناسب (الحد 3 مستويات).</p>');
   }
@@ -1679,7 +1684,7 @@ $('qyear').onchange=()=>{$('fyear').value=$('qyear').value;$('fyear').onchange()
 
 // زرار خروج ظاهر + رقم النسخة
 (()=>{
-$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 28)</small></button>');
+$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 30)</small></button>');
 $('exitbtn').onclick=()=>{$('exmsg').textContent='';$('exit').hidden=false};
 })();
 
@@ -1731,6 +1736,26 @@ sheet.addEventListener('click',e=>{
     inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));
   }
 });
+})();
+
+// درجة السمة (أغمق/أفتح)
+(()=>{
+$('skin').add(new Option('الزيتون','olive'));$('skin').add(new Option('العنابي','plum'));try{if(localStorage.getItem('masrofaty-skin')==='olivelight')setSkin('olive')}catch(e){}
+$('skin').closest('label').insertAdjacentHTML('afterend','<label>درجة السمة: غامق ⟵ فاتح<input id="shade" type="range" min="-20" max="20" step="2" dir="rtl" style="direction:ltr"></label>');
+const root=document.documentElement, V=['--bg','--card','--head','--line','--main','--g1','--g2'];
+const paint=()=>{
+  V.forEach(v=>root.style.removeProperty(v));
+  const s=+$('shade').value; if(!s) return;
+  const cs=getComputedStyle(root);
+  const base=V.map(v=>cs.getPropertyValue(v).trim());
+  V.forEach((v,i)=>{if(base[i]) root.style.setProperty(v,'color-mix(in srgb,'+base[i]+','+(s>0?'#fff ':'#000 ')+Math.abs(s)+'%)')});
+};
+try{$('shade').value=localStorage.getItem('masrofaty-shade')||0}catch(e){}
+$('shade').oninput=()=>{try{localStorage.setItem('masrofaty-shade',$('shade').value)}catch(e){}paint()};
+new MutationObserver(paint).observe(root,{attributes:true,attributeFilter:['data-skin','data-theme']});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);
+try{$('skin').value=localStorage.getItem('masrofaty-skin')||''}catch(e){}
+paint();
 })();
 </script>
 </body>
