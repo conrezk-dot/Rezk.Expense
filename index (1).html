@@ -226,6 +226,8 @@ html:root[data-skin=violet]{--bg:#f3f1f8;--card:#fdfcff;--ink:#3f3a52;--line:#e3
 .hero #periods button.on{color:var(--g2,#2f4f58)}
 .l3{padding-inline-start:16px;opacity:.6}
 #exit[hidden]{display:none}
+html:root[data-skin=olive]{--bg:#181b10;--card:#222718;--ink:#dde0cb;--line:#3a4128;--main:#66742f;--accent:#b7c675;--head:#2c331c;--headink:#e4e9c8;--in:#a5cf8f;--out:#e0a391;--g1:#5b6a2a;--g2:#353f18;color-scheme:dark}
+html:root[data-skin=olivelight]{--bg:#f3f3e6;--card:#fcfcf3;--ink:#3c4028;--line:#dee0c4;--main:#6b7a2f;--accent:#5a6826;--head:#e4e8c8;--headink:#37401a;--in:#42702f;--out:#a5533f;--g1:#75853a;--g2:#4d5a20;color-scheme:light}
 </style>
 </head>
 <body class="locked">
@@ -1639,13 +1641,13 @@ drawQuick();
 // زرار الرجوع
 document.body.insertAdjacentHTML('beforeend','<div id="exit" hidden style="position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:center;justify-content:center;padding:20px"><div class="box" style="width:100%;max-width:360px;text-align:center"><b>هل تريد الخروج وإنهاء الجلسة؟</b><div id="exmsg" role="status"></div><button type="button" class="go" data-e="backup">خد نسخة احتياطية واخرج</button><button type="button" class="go" data-e="out">اخرج من غير نسخة</button><button type="button" data-e="stay" style="margin-top:8px">لا، أريد البقاء</button></div></div>');
 $('exit').style.removeProperty('display');
-let armed=false, leaving=false;
-const arm=()=>{if(!armed&&!leaving){history.pushState({app:1},'');armed=true}};
-// المتصفح بيحترم الرجوع بعد أول لمسة بس
-document.addEventListener('click',arm,true);
+let leaving=false;
+// خطوتين احتياطي في التاريخ، بيتضافوا مع لمسة المستخدم بس (أندرويد بيتجاهل غير كدا)
+const level=()=>history.state?.app||0;
+const arm=()=>{if(!leaving) for(let n=level()+1;n<=2;n++) history.pushState({app:n},'')};
+['pointerup','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,arm,true));
 addEventListener('popstate',()=>{
-  armed=false; if(leaving||!me) return;
-  arm();
+  if(leaving||!me) return;
   if(!$('exit').hidden){$('exit').hidden=true;return}
   const s=$('sheet'); if(!s.hidden){s.hidden=true;return}
   if(curTab!=='home'){go('home');return}
@@ -1653,7 +1655,9 @@ addEventListener('popstate',()=>{
 });
 const leave=()=>{
   leaving=true; $('exit').hidden=true; logout();
-  history.go(-2);
+  const n=level(); history.go(-n-1);
+  // لو البرنامج هو أول صفحة، نرجع للأول ورجوع كمان يقفله
+  setTimeout(()=>{if(level()===n&&n) history.go(-n);$('aerr').textContent='اتقفلت الجلسة. دوس رجوع تاني لو البرنامج لسه مفتوح.'},600);
   setTimeout(()=>{leaving=false},1500);
 };
 $('exit').onclick=async e=>{
@@ -1665,6 +1669,90 @@ $('exit').onclick=async e=>{
   if(!data.length||await backupNow(true)) setTimeout(leave,1200);
   else $('exmsg').textContent='النسخة ما اتحفظتش. جرب تاني أو اخرج من غير نسخة.';
 };
+})();
+
+// اختيار السنة جنب البحث
+(()=>{
+$('q').closest('label').insertAdjacentHTML('beforebegin','<label>ابحث في سنة<select id="qyear"></select></label>');
+const sync=()=>{$('qyear').innerHTML=$('fyear').innerHTML;$('qyear').value=$('fyear').value};
+const _r=render; render=function(){_r();sync()};
+$('qyear').onchange=()=>{$('fyear').value=$('qyear').value;$('fyear').onchange()};
+})();
+
+// زرار خروج ظاهر + رقم النسخة
+(()=>{
+$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 29)</small></button>');
+$('exitbtn').onclick=()=>{$('exmsg').textContent='';$('exit').hidden=false};
+})();
+
+// السنة الافتراضية + اختيار التاريخ (سنة ← شهر ← يوم)
+(()=>{
+const key=()=>'masrofaty-defyear-'+(me?me.id:'');
+const pref=()=>{try{return localStorage.getItem(key())||''}catch(e){return ''}};
+const now=()=>new Date().getFullYear();
+const years=()=>[...new Set([String(now()),...data.map(t=>t.date.slice(0,4))])].sort().reverse();
+$('users').insertAdjacentHTML('afterbegin','<div class="box"><label>السنة الافتراضية في التقارير<select id="defyear"></select></label></div>');
+const fillDef=()=>{$('defyear').innerHTML='<option value="">كل السنين</option><option value="now">السنة الحالية</option>'+years().map(y=>'<option>'+y+'</option>').join('');$('defyear').value=pref()};
+const keep=()=>{const y=$('from').value.slice(0,4), el=$('fyear');if(y&&$('from').value===y+'-01-01'&&$('to').value===y+'-12-31'){if(![...el.options].some(o=>o.value===y))el.add(new Option(y,y));el.value=y}};
+const _fy=fillYears; fillYears=function(){_fy();keep()};
+const _r=render; render=function(){_r();keep();if($('qyear')){$('qyear').innerHTML=$('fyear').innerHTML;$('qyear').value=$('fyear').value}};
+const applyDef=()=>{const p=pref(), y=p==='now'?String(now()):p, el=$('fyear');if(y&&![...el.options].some(o=>o.value===y))el.add(new Option(y,y));el.value=y;el.onchange()};
+$('defyear').onchange=()=>{try{localStorage.setItem(key(),$('defyear').value)}catch(e){}applyDef()};
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-tab="users"]')) fillDef();
+  if(e.target.closest('[data-tab="report"],[data-go^="report"]')) setTimeout(applyDef);
+});
+const _u=useUser; useUser=function(u){_u(u);fillDef();applyDef()};
+if(me){fillDef();applyDef()}
+
+const M=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const sheet=$('sheet'), two=n=>String(n).padStart(2,'0');
+let inp, y, m;
+const draw=()=>{
+  const ys=[];for(let i=now()+3;i>=2014;i--)ys.push(i);
+  const b=(a,v,t,on)=>'<button type="button" '+a+'="'+v+'" style="margin:0;padding:10px 0'+(on?';outline:2px solid;font-weight:700':'')+'">'+t+'</button>';
+  const grid=(n,x)=>'<div style="display:grid;grid-template-columns:repeat('+n+',1fr);gap:6px;margin:8px 0">'+x+'</div>';
+  const days=new Date(y,m,0).getDate();
+  sheet.firstChild.innerHTML='<label>السنة<select id="dy">'+ys.map(v=>'<option'+(v===y?' selected':'')+'>'+v+'</option>').join('')+'</select></label>'
+    +grid(4,M.map((n,i)=>b('data-mon',i+1,n,i+1===m)).join(''))
+    +grid(7,Array.from({length:days},(_,i)=>b('data-day',i+1,i+1,inp.value===y+'-'+two(m)+'-'+two(i+1))).join(''))
+    +'<button type="button" data-day="0">النهارده</button>'+(inp.id==='date'?'':'<button type="button" data-day="-1">مسح التاريخ</button>')+'<button type="button" data-x>إلغاء</button>';
+  $('dy').onchange=()=>{y=+$('dy').value;draw()};
+};
+['date','from','to'].forEach(id=>{
+  const el=$(id); el.type='text'; el.readOnly=true; el.inputMode='none';
+  el.addEventListener('click',()=>{inp=el;const d=el.value?el.value.split('-').map(Number):[now(),new Date().getMonth()+1];[y,m]=d;sheet.hidden=false;draw()});
+});
+sheet.addEventListener('click',e=>{
+  const d=e.target.closest('button')?.dataset; if(!d) return;
+  if(d.mon){m=+d.mon;draw()}
+  else if(d.day!==undefined){
+    const n=+d.day, t=new Date();
+    inp.value=n<0?'':n===0?t.getFullYear()+'-'+two(t.getMonth()+1)+'-'+two(t.getDate()):y+'-'+two(m)+'-'+two(n);
+    sheet.hidden=true;
+    inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+});
+})();
+
+// درجة السمة (أغمق/أفتح)
+(()=>{
+$('skin').add(new Option('زيتوني غامق','olive'));$('skin').add(new Option('زيتوني فاتح','olivelight'));
+$('skin').closest('label').insertAdjacentHTML('afterend','<label>درجة السمة: غامق ⟵ فاتح<input id="shade" type="range" min="-20" max="20" step="2" dir="rtl" style="direction:ltr"></label>');
+const root=document.documentElement, V=['--bg','--card','--head','--line','--main','--g1','--g2'];
+const paint=()=>{
+  V.forEach(v=>root.style.removeProperty(v));
+  const s=+$('shade').value; if(!s) return;
+  const cs=getComputedStyle(root);
+  const base=V.map(v=>cs.getPropertyValue(v).trim());
+  V.forEach((v,i)=>{if(base[i]) root.style.setProperty(v,'color-mix(in srgb,'+base[i]+','+(s>0?'#fff ':'#000 ')+Math.abs(s)+'%)')});
+};
+try{$('shade').value=localStorage.getItem('masrofaty-shade')||0}catch(e){}
+$('shade').oninput=()=>{try{localStorage.setItem('masrofaty-shade',$('shade').value)}catch(e){}paint()};
+new MutationObserver(paint).observe(root,{attributes:true,attributeFilter:['data-skin','data-theme']});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);
+try{$('skin').value=localStorage.getItem('masrofaty-skin')||''}catch(e){}
+paint();
 })();
 </script>
 </body>
