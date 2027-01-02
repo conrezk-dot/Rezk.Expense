@@ -1717,7 +1717,7 @@ $('qyear').onchange=()=>{$('fyear').value=$('qyear').value;$('fyear').onchange()
 
 // زرار خروج ظاهر + رقم النسخة
 (()=>{
-$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 42)</small></button>');
+$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 43)</small></button>');
 $('exitbtn').onclick=()=>{$('exmsg').textContent='';$('exit').hidden=false};
 })();
 
@@ -2287,12 +2287,12 @@ $('sheet').addEventListener('click',e=>{if('goback' in e.target.dataset){$('shee
 // ترتيب التقارير التفصيلية
 (()=>{
 let by='', down=true;
-const N={date:'التاريخ',name:'الاسم',amount:'القيمة'};
-$('summary').insertAdjacentHTML('beforebegin','<div id="rsort" role="group" aria-label="ترتيب التقرير" style="display:flex;gap:6px;align-items:center;margin:8px 0"><span>ترتيب</span>'+Object.keys(N).map(k=>'<button type="button" data-rs="'+k+'" style="flex:1;margin:0"></button>').join('')+'</div>');
+const N={'':'الافتراضي',date:'التاريخ',name:'الاسم',amount:'القيمة',flip:'⇅'};
+$('summary').insertAdjacentHTML('beforebegin','<div id="rsort" role="group" aria-label="ترتيب التقرير" style="display:flex;gap:6px;align-items:center;margin:8px 0"><span>ترتيب</span>'+Object.keys(N).map(k=>'<button type="button" data-rs="'+k+'" style="flex:1;margin:0;padding-inline:4px"></button>').join('')+'</div>');
 const draw=()=>{
   const type=$('rtype').value;
   $('rsort').style.display=document.body.classList.contains('entries')||$('report').classList.contains('smart')||type==='list'?'none':'flex';
-  $('rsort').querySelectorAll('button').forEach(b=>{const on=b.dataset.rs===by;b.textContent=N[b.dataset.rs]+(on?(down?' ↓':' ↑'):'');b.style.background=on?'var(--main)':'';b.style.color=on?'#fff':'';b.setAttribute('aria-pressed',on)});
+  $('rsort').querySelectorAll('button').forEach(b=>{const on=b.dataset.rs===by;b.textContent=N[b.dataset.rs]+(on&&by?(down?' ↓':' ↑'):'');b.disabled=b.dataset.rs==='flip'&&!by;b.style.background=on?'var(--main)':'';b.style.color=on?'#fff':'';b.setAttribute('aria-pressed',on)});
 };
 const cmp=(a,b)=>down?-a.localeCompare?.(b):a.localeCompare(b,'ar');
 // كشف الحساب: الرصيد محسوب بالترتيب الزمني، والترتيب هنا للعرض بس
@@ -2308,8 +2308,17 @@ const _t=totals; totals=function(){
   if((by==='name'||by==='amount')&&!$('report').classList.contains('smart')&&r.every(v=>!/^\d{4}/.test(v[0]))) r.sort((a,b)=>{const d=by==='name'?String(a[0]).localeCompare(String(b[0]),'ar'):Math.abs(a[1])-Math.abs(b[1]);return down?-d:d});
   return r;
 };
-const _r=render; render=function(){_r();draw()};
-$('rsort').onclick=e=>{const k=e.target.dataset.rs;if(!k)return;if(by===k)down=!down;else{by=k;down=k!=='name'}render()};
+const years=()=>{
+  if(by!=='date'||$('report').classList.contains('smart')) return;
+  const year=e=>(e.querySelector(':scope>b')?.textContent.trim().match(/^\d{4}$/)||[])[0];
+  const groups=new Map();
+  $('summary').querySelectorAll('.item').forEach(e=>{if(year(e)){if(!groups.has(e.parentElement))groups.set(e.parentElement,[]);groups.get(e.parentElement).push(e)}});
+  groups.forEach((a,p)=>a.sort((x,y)=>(year(x)-year(y))*(down?-1:1)).forEach(e=>p.append(e)));
+};
+const _r=render; render=function(){_r();years();draw()};
+$('rsort').onclick=e=>{const k=e.target.dataset.rs;if(k===undefined)return;
+  if(k==='flip')down=!down; else if(k===by||!k)by=''; else{by=k;down=k==='amount'||(k==='date'&&$('summary').textContent.includes('رصيد أول المدة'))}
+  render()};
 $('ptabs').addEventListener('click',()=>setTimeout(render));
 draw();
 })();
