@@ -1679,6 +1679,11 @@ addEventListener('popstate',()=>{
   if(leaving||!me) return;
   if(!$('exit').hidden){$('exit').hidden=true;return}
   const s=$('sheet'); if(s&&!s.hidden){s.hidden=true;return}
+  // تعديل أو قيد لسه ما اتحفظش: اسأل الأول
+  if(screen()==='add'&&formVals()!==formSnap){
+    $('sheet').firstChild.innerHTML='<b>'+(editing?'هل تريد الخروج من غير حفظ التعديل؟':'هل تريد الخروج من غير حفظ الحركة؟')+'</b><button type="button" class="go" data-goback>نعم، اخرج</button><button type="button" data-x>لا، أكمل</button>';
+    s.hidden=false; return;
+  }
   let to=stack.pop(); while(to&&to===screen()) to=stack.pop();
   if(!to&&screen()!=='home') to='home';
   if(to){if(editing) reset(); $('msg').textContent=''; go(to); return}
@@ -1712,7 +1717,7 @@ $('qyear').onchange=()=>{$('fyear').value=$('qyear').value;$('fyear').onchange()
 
 // زرار خروج ظاهر + رقم النسخة
 (()=>{
-$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 38)</small></button>');
+$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 39)</small></button>');
 $('exitbtn').onclick=()=>{$('exmsg').textContent='';$('exit').hidden=false};
 })();
 
@@ -2249,6 +2254,12 @@ const _r=render; render=function(){
 };
 if(me) render();
 })();
+
+// متابعة التغيير في فورم القيد
+var formSnap='';
+function formVals(){return ['type','date','amount','cat','acc','payee','status','note','fkm','flit'].map(id=>$(id)?.value??'').join('|')}
+document.addEventListener('click',()=>{const was=curTab;setTimeout(()=>{if(curTab==='add'&&was!=='add') formSnap=formVals()})},true);
+$('sheet').addEventListener('click',e=>{if('goback' in e.target.dataset){$('sheet').hidden=true;reset();$('msg').textContent='';formSnap=formVals();history.back()}});
 </script>
 </body>
 </html>
