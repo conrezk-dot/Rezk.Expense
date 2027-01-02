@@ -248,6 +248,7 @@ body:not(.entries) #report.smart>:not(#ptabs):not(#pro){display:none!important}#
 #pro .cat{margin:4px 0;padding-inline-start:8px}#pro .cat>summary{display:block;padding:6px 0}#pro .cat u{display:block;text-decoration:none;height:6px;border-radius:9px;background:var(--main)}
 .bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--in)}.bar i.w{background:#c98a2b}.bar i.o{background:var(--out)}
 @media print{body *{visibility:hidden}#pro,#pro *{visibility:visible;color:#000!important}#pro{position:absolute;top:0;left:0;right:0}#pro .box,#pro .kp .box{background:#fff!important;break-inside:avoid}#pro .nav button,#pro>.row,#pro select,#pro .go,#pro [data-see]{display:none!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact;animation:none!important}}
+.sw{display:flex;gap:6px;align-items:stretch;margin:6px 0}.sw input.sx{flex:1;min-width:0;margin:0;border:2px solid var(--main)!important;background:var(--head)!important;color:var(--ink);font-weight:600}.sw button{flex:none;width:auto;margin:0;background:var(--main);color:#fff;border:0}
 </style>
 </head>
 <body class="locked">
@@ -1661,16 +1662,26 @@ drawQuick();
 // زرار الرجوع
 document.body.insertAdjacentHTML('beforeend','<div id="exit" hidden style="position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:center;justify-content:center;padding:20px"><div class="box" style="width:100%;max-width:360px;text-align:center"><b>هل تريد الخروج وإنهاء الجلسة؟</b><div id="exmsg" role="status"></div><button type="button" class="go" data-e="backup">خد نسخة احتياطية واخرج</button><button type="button" class="go" data-e="out">اخرج من غير نسخة</button><button type="button" data-e="stay" style="margin-top:8px">لا، أريد البقاء</button></div></div>');
 $('exit').style.removeProperty('display');
-let leaving=false;
-// خطوتين احتياطي في التاريخ، بيتضافوا مع لمسة المستخدم بس (أندرويد بيتجاهل غير كدا)
+// سجل للشاشات: كل رجوع من الموبيل يرجع شاشة، حتى من جوه التعديل
+let leaving=false; const stack=[];
 const level=()=>history.state?.app||0;
-const arm=()=>{if(!leaving) for(let n=level()+1;n<=2;n++) history.pushState({app:n},'')};
-['pointerup','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,arm,true));
+const arm=()=>{if(!leaving) for(let n=level()+1;n<=stack.length+2;n++) history.pushState({app:n},'')};
+const screen=()=>document.body.classList.contains('entries')?'report:list':curTab;
+let before=null;
+document.addEventListener('click',()=>{
+  if(!me){stack.length=0;return}
+  if(before!==null) return;
+  before=screen();
+  setTimeout(()=>{if(me&&screen()!==before){stack.push(before);if(stack.length>15)stack.shift()}before=null;arm()});
+},true);
+['pointerup','touchend','keydown'].forEach(ev=>document.addEventListener(ev,arm,true));
 addEventListener('popstate',()=>{
   if(leaving||!me) return;
   if(!$('exit').hidden){$('exit').hidden=true;return}
-  const s=$('sheet'); if(!s.hidden){s.hidden=true;return}
-  if(curTab!=='home'){go('home');return}
+  const s=$('sheet'); if(s&&!s.hidden){s.hidden=true;return}
+  let to=stack.pop(); while(to&&to===screen()) to=stack.pop();
+  if(!to&&screen()!=='home') to='home';
+  if(to){if(editing) reset(); $('msg').textContent=''; go(to); return}
   $('exmsg').textContent=''; $('exit').hidden=false;
 });
 const leave=()=>{
@@ -1701,7 +1712,7 @@ $('qyear').onchange=()=>{$('fyear').value=$('qyear').value;$('fyear').onchange()
 
 // زرار خروج ظاهر + رقم النسخة
 (()=>{
-$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 37)</small></button>');
+$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 38)</small></button>');
 $('exitbtn').onclick=()=>{$('exmsg').textContent='';$('exit').hidden=false};
 })();
 
@@ -2074,7 +2085,7 @@ const _r=render; render=function(){_r();home()};
 // النسخة الاحتياطية تشمل الإضافات
 const _bb=buildBook;
 buildBook=function(rows){
-  const wb=_bb(rows), s=JSON.stringify({x:get(xk(),{}),goal:get(gk(),null)}), a=[];
+  const wb=_bb(rows), s=JSON.stringify({x:get(xk(),{}),goal:get(gk(),null),log:get('masrofaty-log-'+me.id,[])}), a=[];
   for(let i=0;i<s.length;i+=30000) a.push([s.slice(i,i+30000)]);
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),'إضافات'); return wb;
 };
@@ -2086,7 +2097,7 @@ $('file').addEventListener('change',async()=>{
   try{const ws=XLSX.read(await f.arrayBuffer(),{type:'array'}).Sheets['إضافات'];if(!ws)return;
     pending=JSON.parse(XLSX.utils.sheet_to_json(ws,{header:1}).map(r=>r[0]).join(''));xbtn.hidden=false}catch(e){}
 });
-xbtn.onclick=()=>{if(!pending)return;if(put(xk(),pending.x||{})&&(!pending.goal||put(gk(),pending.goal))){xbtn.textContent='اترجعت ✓';render()}};
+xbtn.onclick=()=>{if(!pending)return;if(put(xk(),pending.x||{})&&(!pending.goal||put(gk(),pending.goal))&&(!pending.log||put('masrofaty-log-'+me.id,pending.log))){xbtn.textContent='اترجعت ✓';render()}};
 if(me) render();
 })();
 
@@ -2169,6 +2180,74 @@ $('skipx').onclick=()=>{
   $('sheet').hidden=false;
 };
 $('sheet').addEventListener('click',e=>{if('drop' in e.target.dataset){$('sheet').hidden=true;done()}});
+})();
+
+// خانات البحث: شكل واضح + زرار بحث + زرار الكيبورد
+(()=>{
+const done=el=>{
+  el.dispatchEvent(new Event('input',{bubbles:true})); el.blur();
+  const to={q:'list',aq:'ast',tq:'tlist',pq:'plist'}[el.id]; setTimeout(()=>$(to)?.scrollIntoView({behavior:'smooth',block:'start'}),100);
+};
+const dress=el=>{
+  if(!el||el.dataset.s) return; el.dataset.s=1; el.classList.add('sx'); el.type='search'; el.enterKeyHint='search';
+  const w=document.createElement('div'); w.className='sw'; el.before(w); w.append(el);
+  w.insertAdjacentHTML('beforeend','<button type="button">🔍 بحث</button>');
+  w.lastChild.onclick=e=>{e.preventDefault();done(el)};
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();done(el)}});
+};
+['q','aq','tq'].forEach(id=>dress($(id)));
+new MutationObserver(()=>dress($('pq'))).observe($('sheet'),{childList:true,subtree:true});
+})();
+
+// ===== سجل القيود المعدلة والممسوحة =====
+(()=>{
+const lk=()=>'masrofaty-log-'+me.id;
+const read=()=>{try{return JSON.parse(localStorage.getItem(lk()))||[]}catch(e){return []}};
+const F={date:'التاريخ',type:'النوع',amount:'المبلغ',cat:'التبويب',acc:'الحساب',payee:'الجهة',status:'الحالة',note:'الملاحظات'};
+const show=(k,v)=>k==='amount'?money(v):k==='type'?(v==='in'?'وارد':v==='out'?'منصرف':'سلف'):(v||'فاضي');
+const _st=store;
+store=function(list){
+  const old=data, ok=_st.apply(this,arguments);
+  if(!ok||!me) return ok;
+  const now=new Map(list.map(t=>[t.id,t])), had=new Set(old.map(t=>t.id)), log=read(), at=new Date().toISOString(), ev=[];
+  const row=(kind,t,text)=>ev.push({kind,tid:t.id,at,text,name:t.cat,amount:t.amount,date:t.date});
+  old.forEach(t=>{
+    const n=now.get(t.id);
+    if(!n) return row('del',t,'اتمسحت'+(t.note?' • '+t.note:''));
+    const d=Object.keys(F).filter(k=>(t[k]??'')!==(n[k]??'')).map(k=>F[k]+': '+show(k,t[k])+' ← '+show(k,n[k]));
+    if(d.length) row('edit',n,d.join('، '));
+  });
+  const gone=new Set(log.filter(e=>e.kind==='del').map(e=>e.tid));
+  list.forEach(t=>{if(!had.has(t.id)&&gone.has(t.id)) row('back',t,'رجعت بعد المسح')});
+  if(!ev.length) return ok;
+  // التغييرات الجماعية (دمج تبويب أو استرجاع نسخة) بتتسجل سطر واحد
+  const add=ev.length>20?[{kind:ev[0].kind,at,text:'تغيير جماعي على '+ev.length+' حركة',name:'',amount:0,date:''}]:ev;
+  try{localStorage.setItem(lk(),JSON.stringify([...log,...add].slice(-1000)))}catch(e){}
+  return ok;
+};
+const when=s=>new Date(s).toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'});
+const K={edit:'✏️ تعديل',del:'🗑 مسح',back:'↩ استرجاع'};
+let f='';
+const report=()=>{
+  const a=read().filter(e=>!f||e.kind===f).reverse();
+  $('sheet').firstChild.innerHTML='<b>🕘 سجل التعديل والمسح</b><div class="row">'+[['','الكل'],['edit','المعدل'],['del','الممسوح']].map(([k,n])=>'<button type="button" data-lf="'+k+'" aria-pressed="'+(f===k)+'" style="'+(f===k?'background:var(--main);color:#fff':'')+'">'+n+'</button>').join('')+'</div>'
+    +(a.slice(0,200).map(e=>'<div class="item"><b>'+K[e.kind]+'</b> <small>'+when(e.at)+'</small>'+(e.name?'<br>'+esc(e.name)+' • '+money(e.amount)+' • '+e.date:'')+'<br><small>'+esc(e.text)+'</small></div>').join('')||'<p>لسه مفيش تعديل أو مسح.</p>')
+    +'<button type="button" data-x>إغلاق</button>';
+  $('sheet').hidden=false;
+};
+$('ptabs').insertAdjacentHTML('beforeend','<button type="button" id="logbtn">🕘 السجل</button>');
+$('logbtn').onclick=e=>{e.stopPropagation();f='';report()};
+$('sheet').addEventListener('click',e=>{const k=e.target.dataset.lf;if(k!==undefined){f=k;report()}});
+const _r=render; render=function(){
+  _r(); if(!me) return;
+  const m=new Map();read().forEach(e=>{if(e.tid!==undefined){if(!m.has(String(e.tid)))m.set(String(e.tid),[]);m.get(String(e.tid)).push(e)}});
+  $('list').querySelectorAll('.tx [data-edit]').forEach(b=>{
+    const a=m.get(b.dataset.edit); if(!a) return; const card=b.closest('.tx');
+    card.querySelector('summary small')?.insertAdjacentHTML('afterbegin','✏️ معدل • ');
+    b.parentElement.insertAdjacentHTML('beforebegin',a.slice(-3).reverse().map(e=>'<small>'+K[e.kind]+' '+when(e.at)+': '+esc(e.text)+'</small>').join(''));
+  });
+};
+if(me) render();
 })();
 </script>
 </body>
