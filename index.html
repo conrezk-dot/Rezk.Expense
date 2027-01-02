@@ -1701,7 +1701,7 @@ $('qyear').onchange=()=>{$('fyear').value=$('qyear').value;$('fyear').onchange()
 
 // زرار خروج ظاهر + رقم النسخة
 (()=>{
-$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 35)</small></button>');
+$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 37)</small></button>');
 $('exitbtn').onclick=()=>{$('exmsg').textContent='';$('exit').hidden=false};
 })();
 
@@ -1996,27 +1996,27 @@ const kmAll=()=>get(xk(),{}).km||{};
 const isCar=()=>$('type').value==='out'&&$('cat').value.startsWith('السيارات - ');
 const isFuel=c=>/بنزين|سولار|وقود|غاز/.test(c);
 $('amount').closest('label').insertAdjacentHTML('afterend','<div id="carf" hidden><label>قراءة العداد (لازم)<input id="fkm" type="number" inputmode="numeric"></label><label id="flitl">عدد اللترات (لحساب الاستهلاك)<input id="flit" type="number" inputmode="decimal" step="0.01"></label></div>');
-const toggle=()=>{$('carf').hidden=!isCar();$('flitl').hidden=!isFuel($('cat').value)};
+const toggle=()=>{$('carf').hidden=!isCar();$('flitl').hidden=!(isFuel($('cat').value)||/تموين|تفويل|بنزين/.test($('note').value)||$('flit').value)};
 $('type').addEventListener('change',toggle);
 const _fc=fillCats; fillCats=function(k,p){_fc(k,p);toggle()};
 const _rs=reset; reset=function(){_rs();$('fkm').value=$('flit').value='';toggle()};
 const _sub=$('form').onsubmit;
 $('form').onsubmit=function(e){
-  const car=isCar()?$('cat').value.split(' - ')[1]:'', km=+$('fkm').value, lit=isFuel($('cat').value)?+$('flit').value||0:0;
+  const car=isCar()?$('cat').value.split(' - ')[1]:'', km=+$('fkm').value, lit=$('flitl').hidden?0:+$('flit').value||0;
   const date=$('date').value, eid=editing, before=new Set(data.map(t=>t.id));
   if(car){
     e.preventDefault();
     const rs=(kmAll()[car]?.r||[]).filter(r=>r.tid!==eid||!eid);
     const low=Math.max(0,...rs.filter(r=>r.date<date).map(r=>r.km)), high=Math.min(Infinity,...rs.filter(r=>r.date>date).map(r=>r.km));
-    if(!(km>0)){$('msg').textContent='اكتب قراءة العداد الأول.';$('fkm').focus();return}
-    if(km<low||km>high){$('msg').textContent='العداد مش منطقي: لازم يكون '+(km<low?'مش أقل من '+low:'مش أكتر من '+high)+'.';return}
+    if(!(km>0)&&!eid){$('msg').textContent='اكتب قراءة العداد الأول.';$('fkm').focus();return}
+    if(km>0&&(km<low||km>high)){$('msg').textContent='العداد مش منطقي: لازم يكون '+(km<low?'مش أقل من '+low:'مش أكتر من '+high)+'.';return}
   }
   _sub.call(this,e);
   const t=eid?data.find(z=>z.id===eid):data.find(z=>!before.has(z.id));
   if(!t||(eid&&editing===eid)) return;
   const x=get(xk(),{}); x.km=x.km||{};
   Object.values(x.km).forEach(c=>c.r=c.r.filter(r=>r.tid!==t.id));
-  if(car){const c=x.km[car]=x.km[car]||{r:[]};c.r.push({tid:t.id,date,km,lit,amt:t.amount})}
+  if(car&&km>0){const c=x.km[car]=x.km[car]||{r:[]};c.r.push({tid:t.id,date,km,lit,amt:t.amount})}
   put(xk(),x); render();
 };
 const prefill=t=>{
@@ -2026,7 +2026,7 @@ const prefill=t=>{
 $('list').addEventListener('click',e=>{
   const d=e.target.dataset;
   if(d.rep){const t=data.find(z=>z.id==d.rep);if(t&&t.type==='out'&&t.cat.startsWith('السيارات - ')){$('sheet').hidden=true;prefill(t)}}
-  if(d.edit){const r=Object.values(kmAll()).flatMap(c=>c.r).find(r=>r.tid==d.edit);toggle();if(r){$('fkm').value=r.km;$('flit').value=r.lit||''}}
+  if(d.edit){const r=Object.values(kmAll()).flatMap(c=>c.r).find(r=>r.tid==d.edit);toggle();if(r){$('fkm').value=r.km;$('flit').value=r.lit||'';toggle()}}
 });
 
 // تحليل البنزين في تقرير السيارات
@@ -2140,12 +2140,35 @@ $('sheet').addEventListener('click',e=>{
   try{localStorage.setItem(xk(),JSON.stringify(x))}catch(err){alert('الحفظ فشل');return}
   e.target.textContent='اتسجلت '+rows.length+' قراءة ✓'; e.target.disabled=true; render();
 });
+// تسجيل تلقائي: بيضيف الناقص بس، ومش بيغير قراءة موجودة
+const auto=()=>{
+  if(!me) return; let x={};try{x=JSON.parse(localStorage.getItem(xk()))||{}}catch(e){return}
+  x.km=x.km||{}; const have=new Set(Object.values(x.km).flatMap(c=>c.r).map(r=>r.tid)); let n=0;
+  carList().forEach(c=>{car=c;build();const add=rows.filter(r=>!have.has(r.tid));if(!add.length)return;const k=x.km[c]=x.km[c]||{r:[]};k.r.push(...add);n+=add.length});
+  if(!n) return;
+  try{localStorage.setItem(xk(),JSON.stringify(x))}catch(e){return}
+  $('alerts').insertAdjacentHTML('beforebegin','<div class="box" role="status">⛽ اتسجلت '+n+' قراءة عداد من ملاحظاتك (بسعر بنزين 92).</div>');
+};
+const _ua=useUser; useUser=function(u){_ua(u);auto();render()};
+setTimeout(()=>{auto();if(me)render()});
 // العداد واللترات تظهر جوه تفاصيل الحركة
 const _r=render; render=function(){
   _r(); let x={};try{x=JSON.parse(localStorage.getItem(xk()))||{}}catch(e){}
   const m=new Map(Object.values(x.km||{}).flatMap(c=>c.r).map(r=>[String(r.tid),r]));
   $('list').querySelectorAll('.tx [data-edit]').forEach(b=>{const r=m.get(b.dataset.edit);if(r)b.parentElement.insertAdjacentHTML('beforebegin','<small>⛽ العداد '+r.km+(r.lit?' • '+r.lit+' لتر':'')+'</small>')});
 };
+})();
+
+// زرار تجاهل الحركة
+(()=>{
+$('save').insertAdjacentHTML('afterend','<button type="button" id="skipx" style="width:100%;margin-top:8px">✖ تجاهل الحركة</button>');
+const done=()=>{reset();$('msg').textContent='';tab('home');scrollTo(0,0)};
+$('skipx').onclick=()=>{
+  if(!$('amount').value&&!$('note').value){done();return}
+  $('sheet').firstChild.innerHTML='<b>هل تريد تجاهل الحركة؟</b><p>'+(editing?'التعديل مش هيتحفظ، والحركة هتفضل زي ما كانت.':'اللي كتبته مش هيتسجل.')+'</p><button type="button" class="go" data-drop>نعم، تجاهل</button><button type="button" data-x>لا، أكمل</button>';
+  $('sheet').hidden=false;
+};
+$('sheet').addEventListener('click',e=>{if('drop' in e.target.dataset){$('sheet').hidden=true;done()}});
 })();
 </script>
 </body>
