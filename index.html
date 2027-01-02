@@ -448,7 +448,7 @@ const full=(m,x)=>x===null?m:m+' - '+x;
 const badName=n=>!n||n.includes(' - ')||n==='__proto__';
 const COLORS=['#6f9a8b','#c9ad75','#7f9ab8','#c28f85','#9c8fb0','#98a5a0'];
 const box=(title,body)=>'<div class="box"><b>'+title+'</b>'+(body||'<small>مفيش بيانات في الفترة دي.</small>')+'</div>';
-const totals=(rows,key)=>{const m=new Map();rows.forEach(t=>m.set(key(t),(m.get(key(t))||0)+t.amount));return [...m].sort((a,b)=>b[1]-a[1])};
+let totals=(rows,key)=>{const m=new Map();rows.forEach(t=>m.set(key(t),(m.get(key(t))||0)+t.amount));return [...m].sort((a,b)=>b[1]-a[1])};
 const bar=(name,v,max,color)=>'<div><div class="row"><span>'+esc(name)+'</span><span style="text-align:left">'+money(v)+'</span></div><div class="track"><i style="width:'+(max?v/max*100:0)+'%'+(color?';background:'+color:'')+'"></i></div></div>';
 const bars=list=>list.map(([n,v])=>bar(n,v,list[0][1])).join('');
 function donut(list){
@@ -1717,7 +1717,7 @@ $('qyear').onchange=()=>{$('fyear').value=$('qyear').value;$('fyear').onchange()
 
 // زرار خروج ظاهر + رقم النسخة
 (()=>{
-$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 39)</small></button>');
+$('home').insertAdjacentHTML('beforeend','<button type="button" id="exitbtn" style="width:100%;margin-top:12px">⎋ خروج <small>(نسخة 42)</small></button>');
 $('exitbtn').onclick=()=>{$('exmsg').textContent='';$('exit').hidden=false};
 })();
 
@@ -1943,10 +1943,10 @@ const under=(c,k)=>c===k||c.startsWith(k+' - ');
 const spent=k=>paid().filter(t=>t.type==='out'&&real(t)&&t.date.startsWith(today().slice(0,7))&&under(t.cat,k)).reduce((s,t)=>s+t.amount,0);
 const cars=()=>[...new Set([...CARS.map(c=>c[0]),...data.filter(t=>main(t.cat)==='السيارات').map(t=>t.cat.split(' - ')[1]).filter(Boolean)])];
 const carInfo=(name,c)=>{
-  const r=[...(c.r||[])].sort((a,b)=>a.km-b.km); if(!r.length) return {text:'سجل أول قراءة'};
-  const a=r[0], z=r[r.length-1], dist=z.km-a.km;
+  const r=[...(c.r||[])].sort((a,b)=>a.date.localeCompare(b.date)); if(!r.length) return {text:'سجل أول قراءة'};
+  const a=r[0], z=r[r.length-1], dist=r.slice(1).reduce((s,v,i)=>s+Math.max(0,kmGap(r[i].km,v.km)),0);
   const cost=paid().filter(t=>t.type==='out'&&under(t.cat,'السيارات - '+name)&&t.date>a.date&&t.date<=z.date).reduce((s,t)=>s+t.amount,0);
-  const left=c.oil&&c.every?c.oil+c.every-z.km:null;
+  const left=c.oil&&c.every?c.every-kmGap(c.oil,z.km):null;
   return {left,text:'العداد '+z.km+' كم'+(dist>0?' • تكلفة الكيلو '+money(Math.round(cost/dist)):' • سجل قراءة تانية لحساب تكلفة الكيلو')+(left===null?'':left>0?' • الزيت بعد '+left+' كم':' • ميعاد الزيت فات بـ '+(-left)+' كم')};
 };
 $('home').insertAdjacentHTML('afterbegin','<div id="alerts"></div>');
@@ -1993,7 +1993,7 @@ $('xin').onclick=e=>{
   else if(d.rdel) x.rec=x.rec.filter(r=>r.id!=d.rdel);
   else if('kadd' in d){
     const n=$('car').value, c=x.km[n]||{r:[]}, km=+$('km').value;
-    if(km>0){const prev=c.r.filter(z=>z.date<=today()).reduce((m,z)=>Math.max(m,z.km),0);if(km<prev){$('xmsg').textContent='القراءة أقل من اللي قبلها ('+prev+').';return}c.r.push({date:today(),km})}
+    if(km>0){const prev=[...c.r].sort((a,b)=>a.date.localeCompare(b.date)).pop()?.km;if(prev!=null&&kmGap(prev,km)<0){$('xmsg').textContent='القراءة أقل من اللي قبلها ('+prev+').';return}c.r.push({date:today(),km})}
     if(+$('oil').value>0)c.oil=+$('oil').value; if(+$('every').value>0)c.every=+$('every').value;
     x.km[n]=c; msg='اتحفظ';
   } else if(d.kdel){x.km[d.kdel].r.pop();if(!x.km[d.kdel].r.length)delete x.km[d.kdel]}
@@ -2023,9 +2023,9 @@ $('form').onsubmit=function(e){
   if(car){
     e.preventDefault();
     const rs=(kmAll()[car]?.r||[]).filter(r=>r.tid!==eid||!eid);
-    const low=Math.max(0,...rs.filter(r=>r.date<date).map(r=>r.km)), high=Math.min(Infinity,...rs.filter(r=>r.date>date).map(r=>r.km));
+    const srt=[...rs].sort((a,b)=>a.date.localeCompare(b.date)), pr=srt.filter(r=>r.date<date).pop(), nx=srt.find(r=>r.date>date);
     if(!(km>0)&&!eid){$('msg').textContent='اكتب قراءة العداد الأول.';$('fkm').focus();return}
-    if(km>0&&(km<low||km>high)){$('msg').textContent='العداد مش منطقي: لازم يكون '+(km<low?'مش أقل من '+low:'مش أكتر من '+high)+'.';return}
+    if(km>0&&(km>999999||(pr&&kmGap(pr.km,km)<0)||(nx&&kmGap(km,nx.km)<0))){$('msg').textContent='العداد مش منطقي بالنسبة لقراءة '+(pr&&kmGap(pr.km,km)<0?pr.km+' يوم '+pr.date:nx?nx.km+' يوم '+nx.date:'')+'. راجع الرقم.';return}
   }
   _sub.call(this,e);
   const t=eid?data.find(z=>z.id===eid):data.find(z=>!before.has(z.id));
@@ -2047,21 +2047,43 @@ $('list').addEventListener('click',e=>{
 
 // تحليل البنزين في تقرير السيارات
 const carStats=name=>{
-  const ids=new Set(data.map(t=>t.id)), rs=(kmAll()[name]?.r||[]).filter(r=>!r.tid||ids.has(r.tid)).sort((a,b)=>a.km-b.km);
-  if(rs.length<2) return '<small>سجل قراءتين على الأقل علشان يبدأ التحليل.</small>';
-  const first=rs[0], z=rs[rs.length-1], dist=z.km-first.km; if(!dist) return '';
-  const spent=paid().filter(t=>t.type==='out'&&t.cat.startsWith('السيارات - '+name+' - ')&&t.date>first.date&&t.date<=z.date);
-  const total=spent.reduce((s,t)=>s+t.amount,0), fuel=spent.filter(t=>isFuel(t.cat)).reduce((s,t)=>s+t.amount,0);
-  const fills=rs.filter(r=>r.lit), legs=fills.slice(1).map((r,i)=>({r,d:r.km-fills[i].km})).filter(l=>l.d>0);
-  const L=legs.reduce((s,l)=>s+l.r.lit,0), D=legs.reduce((s,l)=>s+l.d,0), avg=D?L/D*100:0;
+  const ids=new Set(data.map(t=>t.id));
+  const all=(kmAll()[name]?.r||[]).filter(r=>!r.tid||ids.has(r.tid)).sort((a,b)=>a.date.localeCompare(b.date)||a.km-b.km);
+  if(all.length<2) return '<small>سجل قراءتين على الأقل علشان يبدأ التحليل.</small>';
+  // المسافة بين قراءتين، مع لفة العداد ذو الخمس خانات (99999 ← 00000)
+  const gap=(a,b)=>kmGap(a.km,b.km);
+  const ok=(a,b)=>{const d=gap(a,b);return d>=0&&d<=600*((Date.parse(b.date)-Date.parse(a.date))/864e5+2)};
+  // أطول سلسلة منطقية: القراءة الشاذة بتتشال من الحساب
+  const len=all.map(()=>1), prev=all.map(()=>-1); let end=0;
+  all.forEach((r,i)=>{for(let j=0;j<i;j++) if(len[j]+1>len[i]&&ok(all[j],r)){len[i]=len[j]+1;prev[i]=j} if(len[i]>len[end])end=i});
+  const chain=[]; for(let i=end;i>=0;i=prev[i]) chain.unshift(all[i]);
+  const good=new Set(chain), bad=all.filter(r=>!good.has(r));
+  // مقاطع: المسافة بين كل قراءتين، والاستهلاك بين كل تفويلتين
+  const segs=chain.slice(1).map((r,i)=>({a:chain[i],b:r,d:gap(chain[i],r)}));
+  const legs=[]; let acc=0, last=chain[0].lit?chain[0]:null;
+  segs.forEach(s=>{acc+=s.d; if(!s.b.lit) return; if(last&&acc>0){const c=s.b.lit/acc*100;legs.push({date:s.b.date,d:acc,lit:s.b.lit,c,ok:c>=4&&c<=30})} acc=0;last=s.b});
+  const costs=paid().filter(t=>t.type==='out'&&t.cat.startsWith('السيارات - '+name+' - '));
+  const calc=(f,to)=>{
+    const s=segs.filter(x=>x.b.date>=f&&x.b.date<=to); if(!s.length) return null;
+    const from=s[0].a.date, till=s[s.length-1].b.date, dist=s.reduce((n,x)=>n+x.d,0);
+    const sp=costs.filter(t=>t.date>from&&t.date<=till), total=sp.reduce((n,t)=>n+t.amount,0), fuel=sp.filter(t=>isFuel(t.cat+' '+(t.note||''))).reduce((n,t)=>n+t.amount,0);
+    const l=legs.filter(x=>x.date>=f&&x.date<=to), g=l.filter(x=>x.ok), L=g.reduce((n,x)=>n+x.lit,0), D=g.reduce((n,x)=>n+x.d,0);
+    return {dist,total,fuel,avg:D?L/D*100:0,legs:l,skipped:l.length-g.length,days:(Date.parse(till)-Date.parse(from))/864e5};
+  };
   const line=(a,b)=>'<div class="row"><span>'+a+'</span><b style="flex:none">'+b+'</b></div>';
-  const days=(Date.parse(z.date)-Date.parse(first.date))/864e5;
-  return line('المسافة المسجلة',dist+' كم')+(days>=7?line('متوسط المشي في الشهر',Math.round(dist/days*30)+' كم'):'')
-    +line('تكلفة الكيلو (كل المصاريف)',money(Math.round(total/dist)))+line('تكلفة الكيلو (بنزين)',money(Math.round(fuel/dist)))
-    +(total?line('البنزين من المصاريف',Math.round(fuel/total*100)+'%'):'')
-    +(avg?line('الاستهلاك لكل 100 كم',avg.toFixed(1)+' لتر')+line('اللتر بيمشي',(100/avg).toFixed(1)+' كم')
-      +'<b>آخر التفويلات</b>'+legs.slice(-5).reverse().map(l=>{const c=l.r.lit/l.d*100;return line(l.r.date+' • '+l.d+' كم',(c>avg*1.15?'⚠️ ':'')+c.toFixed(1)+' ل/100')}).join('')
-      +'<small>الاستهلاك تقريبي، وبيبقى أدق لو بتفول للآخر كل مرة. ⚠️ يعني أعلى من المتوسط بأكتر من 15%.</small>':'<small>اكتب عدد اللترات في تفويلتين علشان يتحسب الاستهلاك.</small>');
+  const f=$('from').value||'0000', to=$('to').value||'9999', p=calc(f,to);
+  const years=[...new Set(segs.map(s=>s.b.date.slice(0,4)))].sort().reverse().map(y=>[y,calc(y+'-01-01',y+'-12-31')]);
+  let h='<small>'+($('from').value||$('to').value?'الفترة: '+($('from').value||'البداية')+' إلى '+($('to').value||'النهارده'):'كل السنين')+'</small>';
+  if(!p) h+='<p>مفيش قراءات عداد في الفترة دي.</p>';
+  else h+=line('المسافة',p.dist+' كم')+(p.days>=7?line('متوسط المشي في الشهر',Math.round(p.dist/p.days*30)+' كم'):'')
+    +(p.dist?line('تكلفة الكيلو (كل المصاريف)',money(Math.round(p.total/p.dist)))+line('تكلفة الكيلو (بنزين)',money(Math.round(p.fuel/p.dist))):'')
+    +(p.total?line('البنزين من المصاريف',Math.round(p.fuel/p.total*100)+'%'):'')
+    +(p.avg?line('⛽ معدل البنزين لكل 100 كم',p.avg.toFixed(1)+' لتر')+line('اللتر بيمشي',(100/p.avg).toFixed(1)+' كم')
+      +'<b>آخر التفويلات</b>'+p.legs.filter(x=>x.ok).slice(-5).reverse().map(x=>line(x.date+' • '+x.d+' كم',(x.c>p.avg*1.15?'⚠️ ':'')+x.c.toFixed(1)+' ل/100')).join(''):'<p>مفيش تفويلتين كفاية لحساب المعدل.</p>')
+    +(p.skipped?'<small>'+p.skipped+' تفويلة مش داخلة في المعدل لأن رقمها مش منطقي (غالباً في تفويلات من غير عداد).</small>':'');
+  if(years.length) h+='<details><summary>📅 مقارنة سنة بسنة</summary>'+years.map(([y,c])=>line(y+' • '+c.dist+' كم',(c.avg?c.avg.toFixed(1)+' ل/100':'—')+(c.dist?' • '+money(Math.round(c.total/c.dist))+'/كم':''))).join('')+'</details>';
+  if(bad.length) h+='<details><summary>⚠️ قراءات غلط محتاجة تتصلح: '+bad.length+'</summary>'+bad.slice(-20).map(r=>line(r.date,'العداد '+r.km)).join('')+'<small>افتح القيد بالتاريخ ده وصلّح العداد.</small></details>';
+  return h+'<small>المعدل تقديري لأن اللترات محسوبة من المبلغ وسعر اللتر.</small>';
 };
 const _cv=carsView;
 carsView=function(){return [...new Set([...CARS.map(c=>c[0]),...Object.keys(kmAll())])].map(n=>box('⛽ تحليل '+esc(n),carStats(n))).join('')+_cv()};
@@ -2122,11 +2144,11 @@ const build=()=>{
   const mine=data.filter(t=>t.type==='out'&&t.cat.includes(car)).sort((a,b)=>a.date.localeCompare(b.date)||odo(a)-odo(b));
   const c=mine.filter(odo), len=c.map(()=>1), prev=c.map(()=>-1);
   // أطول تسلسل تصاعدي: أي رقم شاذ (غلطة كتابة) بيتشال
-  c.forEach((t,i)=>{for(let j=0;j<i;j++) if(odo(c[j])<=odo(t)&&len[j]+1>len[i]){len[i]=len[j]+1;prev[i]=j}});
+  c.forEach((t,i)=>{for(let j=0;j<i;j++) if(kmGap(odo(c[j]),odo(t))>=0&&kmGap(odo(c[j]),odo(t))<=600*((Date.parse(t.date)-Date.parse(c[j].date))/864e5+2)&&len[j]+1>len[i]){len[i]=len[j]+1;prev[i]=j}});
   const top=Math.max(...len); let i=-1; len.forEach((l,k)=>{if(l===top&&(i<0||odo(c[k])<odo(c[i])))i=k});
   const chain=[]; while(i>=0){chain.unshift(c[i]);i=prev[i]}
   // قفزة كبيرة في آخر قراءة غالباً غلطة كتابة
-  while(chain.length>1&&odo(chain[chain.length-1])-odo(chain[chain.length-2])>20000) chain.pop();
+  while(chain.length>1&&kmGap(odo(chain[chain.length-2]),odo(chain[chain.length-1]))>20000) chain.pop();
   const good=new Set(chain);
   bad=c.filter(t=>!good.has(t));
   let last='';
@@ -2201,6 +2223,7 @@ const dress=el=>{
   el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();done(el)}});
 };
 ['q','aq','tq'].forEach(id=>dress($(id)));
+$('q').parentElement.querySelector('button')?.remove(); // عنده زرار بحث تحته أصلاً
 new MutationObserver(()=>dress($('pq'))).observe($('sheet'),{childList:true,subtree:true});
 })();
 
@@ -2260,6 +2283,54 @@ var formSnap='';
 function formVals(){return ['type','date','amount','cat','acc','payee','status','note','fkm','flit'].map(id=>$(id)?.value??'').join('|')}
 document.addEventListener('click',()=>{const was=curTab;setTimeout(()=>{if(curTab==='add'&&was!=='add') formSnap=formVals()})},true);
 $('sheet').addEventListener('click',e=>{if('goback' in e.target.dataset){$('sheet').hidden=true;reset();$('msg').textContent='';formSnap=formVals();history.back()}});
+
+// ترتيب التقارير التفصيلية
+(()=>{
+let by='', down=true;
+const N={date:'التاريخ',name:'الاسم',amount:'القيمة'};
+$('summary').insertAdjacentHTML('beforebegin','<div id="rsort" role="group" aria-label="ترتيب التقرير" style="display:flex;gap:6px;align-items:center;margin:8px 0"><span>ترتيب</span>'+Object.keys(N).map(k=>'<button type="button" data-rs="'+k+'" style="flex:1;margin:0"></button>').join('')+'</div>');
+const draw=()=>{
+  const type=$('rtype').value;
+  $('rsort').style.display=document.body.classList.contains('entries')||$('report').classList.contains('smart')||type==='list'?'none':'flex';
+  $('rsort').querySelectorAll('button').forEach(b=>{const on=b.dataset.rs===by;b.textContent=N[b.dataset.rs]+(on?(down?' ↓':' ↑'):'');b.style.background=on?'var(--main)':'';b.style.color=on?'#fff':'';b.setAttribute('aria-pressed',on)});
+};
+const cmp=(a,b)=>down?-a.localeCompare?.(b):a.localeCompare(b,'ar');
+// كشف الحساب: الرصيد محسوب بالترتيب الزمني، والترتيب هنا للعرض بس
+let viewing=false;
+const _s=statement; statement=function(){
+  const x=_s(); if(!viewing||!by) return x;
+  x.lines=[...x.lines].sort((a,b)=>{const d=by==='amount'?a.t.amount-b.t.amount:by==='name'?a.t.cat.localeCompare(b.t.cat,'ar'):a.t.date.localeCompare(b.t.date)||a.t.id-b.t.id;return down?-d:d}).slice(0,200);
+  return x;
+};
+const _sv=statementView; statementView=function(){viewing=true;try{return _sv()}finally{viewing=false}};
+const _t=totals; totals=function(){
+  const r=_t.apply(this,arguments);
+  if((by==='name'||by==='amount')&&!$('report').classList.contains('smart')&&r.every(v=>!/^\d{4}/.test(v[0]))) r.sort((a,b)=>{const d=by==='name'?String(a[0]).localeCompare(String(b[0]),'ar'):Math.abs(a[1])-Math.abs(b[1]);return down?-d:d});
+  return r;
+};
+const _r=render; render=function(){_r();draw()};
+$('rsort').onclick=e=>{const k=e.target.dataset.rs;if(!k)return;if(by===k)down=!down;else{by=k;down=k!=='name'}render()};
+$('ptabs').addEventListener('click',()=>setTimeout(render));
+draw();
+})();
+
+// العداد ذو الخمس خانات بيقلب لصفر بعد 99999
+function kmGap(a,b){const d=b-a;return d< -50000&&a<100000?d+100000:d}
+// اختيار الفترة من جوه تقرير السيارات
+(()=>{
+const two=n=>String(n).padStart(2,'0'), iso=d=>d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate());
+const _cv=carsView;
+carsView=function(){
+  const f=$('from').value, t=$('to').value;
+  return '<div class="box"><b>📆 فترة التقرير</b><div class="row">'+[[3,'3 شهور'],[6,'6 شهور'],[12,'سنة'],[0,'الكل']].map(([n,l])=>'<button type="button" data-cp="'+n+'">'+l+'</button>').join('')+'</div><div class="row"><button type="button" data-cd="from">من: '+(f||'البداية')+'</button><button type="button" data-cd="to">إلى: '+(t||'النهارده')+'</button></div></div>'+_cv();
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-cp],[data-cd]'); if(!b) return;
+  if(b.dataset.cd){$(b.dataset.cd).click();return}
+  const n=+b.dataset.cp, d=new Date(); d.setMonth(d.getMonth()-n);
+  $('from').value=n?iso(d):''; $('to').value=n?today():''; $('fyear').value=''; render();
+});
+})();
 </script>
 </body>
 </html>
